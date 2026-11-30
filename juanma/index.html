@@ -1794,7 +1794,7 @@ document.addEventListener('click',ev=>{
       const arr=[...(Array.isArray(m.extras)?m.extras:[]),{id:uid(),cat:state.extraCat,text:t,time}];
       patchWeek({meals:{[k]:{extras:arr}}});remember('extras',t);state.extraText='';state.extraTime='';toast('Extra apuntado');break}
     case'extra-del':if(needConfirm('xdel-'+b.dataset.id)){const k=DAYS[state.foodDay].k;const m=dayMeals(w,k);patchWeek({meals:{[k]:{extras:(m.extras||[]).filter(e=>e.id!==b.dataset.id)}}})}return;
-    case'sug':{const el=document.getElementById(b.dataset.for);if(el){el.value=b.dataset.val;el.dispatchEvent(new Event('change',{bubbles:true}))}hideSugs();return}
+    case'sug':{if(Date.now()-sugAt>800)pickSug(b);return}
     case'close-week':{const review=readReview();state.rvDraft[state.weekId]=review;if(!needConfirm('close'))return;delete state.rvDraft[state.weekId];
       patchWeek({status:'cerrada',review,closedAt:Date.now()});
       const nid='w'+(w.num+1);
@@ -1886,7 +1886,11 @@ document.addEventListener('keydown',ev=>{
     else if(ev.target.id==='lg-pass')click('[data-act="login"]');
     else ev.target.blur();}
 });
-document.addEventListener('pointerdown',ev=>{if(ev.target.closest('.sug'))ev.preventDefault()});
+let sugAt=0;
+function pickSug(b){const el=document.getElementById(b.dataset.for);sugAt=Date.now();
+  if(el){el.value=b.dataset.val;el.blur();el.dispatchEvent(new Event('change',{bubbles:true}))}hideSugs()}
+/* Se elige al tocar (pointerdown), antes de que el teclado se cierre y la pantalla se mueva: así basta un toque */
+document.addEventListener('pointerdown',ev=>{const b=ev.target.closest('.sug');if(!b)return;ev.preventDefault();pickSug(b)});
 function showSugs(el){
   const box=document.getElementById('sug-'+el.id);if(!box)return;
   const q=norm(el.value);const src=libArr(el.dataset.sug);
