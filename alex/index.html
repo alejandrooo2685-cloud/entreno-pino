@@ -295,6 +295,16 @@ table.wk td:first-child{font-family:var(--f-display);font-weight:700;font-size:1
 .sessrow .info{flex:1 1 180px;min-width:0}
 .sessrow .info b{font-family:var(--f-display);font-size:20px;display:block;line-height:1.1;overflow-wrap:anywhere}
 .sessrow .info span{font-size:13px;color:var(--muted)}
+.stags{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 2px}
+.stag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);padding:2px 9px;border-radius:99px;line-height:1.5}
+.stag button{border:0;background:none;color:inherit;font:inherit;font-size:15px;line-height:1;padding:0 0 0 2px;cursor:pointer}
+button.stag.add{background:none;border-style:dashed;color:var(--muted);cursor:pointer;font-family:inherit}
+.tagbar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;margin-top:8px}
+.tagbar::-webkit-scrollbar{display:none}
+.tagf{flex:none;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tagf small{color:var(--muted);font-weight:500;margin-left:2px}
+.tagf[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tagf[aria-pressed="true"] small{color:inherit;opacity:.75}
 .sessrow .acts{display:flex;gap:6px;flex-wrap:wrap}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}
 .btnrow .btn{flex:1 1 150px}
@@ -504,7 +514,7 @@ const state={
   weekId:null, tab:'entreno', gymDay:todayIdx<5?todayIdx:0, foodDay:todayIdx,
   modal:null, confirm:null, extraCat:'Alcohol', extraText:'', extraTime:'',
   exForm:{name:'',group:'Pecho',work:'',editId:null}, libSearch:'', maxSearch:'', newGroup:'', newWork:'',
-  newSess:'', editSess:null, uploading:null, pending:null, xa:{day:null,kind:'Fútbol',h:1,m:0}, rvDraft:{}, cmp:{i:0,view:'front'}, bEdit:null, loaded:{}, asked:{}, anEdit:null, weighEdit:null
+  newSess:'', editSess:null, sessTag:null, uploading:null, pending:null, xa:{day:null,kind:'Fútbol',h:1,m:0}, rvDraft:{}, cmp:{i:0,view:'front'}, bEdit:null, loaded:{}, asked:{}, anEdit:null, weighEdit:null
 };
 
 /* ---------- store: Supabase (datos, fotos y cambios en directo) ---------- */
@@ -674,6 +684,13 @@ const SH=()=>state.docs['@shared/library/exercises']||null;
 const shSrc=()=>SH()||LIB();
 const updateLib=p=>{const a={},b={};Object.keys(p).forEach(k=>(SH_KEYS.includes(k)?a:b)[k]=p[k]);
   if(Object.keys(a).length)Store.update('@shared/library/exercises',a);if(Object.keys(b).length)Store.update('library/main',b)};
+const sTags=s=>Array.isArray(s&&s.tags)?s.tags:[];
+const allTags=()=>{const m=new Map();sessions().forEach(s=>sTags(s).forEach(t=>{const k=norm(t);if(!m.has(k))m.set(k,{t,n:0});m.get(k).n++}));return [...m.values()].sort((a,b)=>a.t.localeCompare(b.t,'es'))};
+const sessFilter=list=>{const f=state.sessTag;if(!f)return list;if(f==='__none')return list.filter(s=>!sTags(s).length);return list.filter(s=>sTags(s).some(t=>norm(t)===f))};
+const sortSess=list=>[...list].sort((a,b)=>{const ta=sTags(a)[0]||'\uffff',tb=sTags(b)[0]||'\uffff';return ta.localeCompare(tb,'es')||(a.name||'').localeCompare(b.name||'','es')});
+function tagBar(){const tags=allTags();if(!tags.length)return'';const f=state.sessTag;const none=sessions().filter(s=>!sTags(s).length).length;
+  return `<div class="tagbar" role="group" aria-label="Filtrar por etiqueta"><button class="tagf" data-act="sess-filter" data-t="" aria-pressed="${!f}">Todas</button>${tags.map(x=>`<button class="tagf" data-act="sess-filter" data-t="${esc(norm(x.t))}" aria-pressed="${f===norm(x.t)}">${esc(x.t)} <small>${x.n}</small></button>`).join('')}${none?`<button class="tagf" data-act="sess-filter" data-t="__none" aria-pressed="${f==='__none'}">Sin etiqueta <small>${none}</small></button>`:''}</div>`}
+const tagChips=s=>sTags(s).length?`<span class="stags">${sTags(s).map(t=>`<span class="stag">${esc(t)}</span>`).join('')}</span>`:'';
 const saveSessions=list=>Store.set('library/sessions',{list:clone(list)});
 const weekList=()=>Object.entries(state.weeks).map(([id,w])=>({id,...w})).sort((a,b)=>a.num-b.num);
 const curWeek=()=>state.weeks[state.weekId];
@@ -888,7 +905,11 @@ function weightCard(){
   </div>`;
 }
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
+const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-03',only:'admin',title:'Novedades',items:[
+    'Etiquetas en las sesiones (por ejemplo «Patrones de rodilla» o «Tabata»). Se ponen al editar cada sesión y arriba de la lista puedes filtrar por etiqueta, también al cargar una sesión en un día.'
+  ]},
   {v:'2026-11-30b',title:'Novedades',items:[
     'Arreglado: las sugerencias de comida, bebida y postre ahora se eligen con un solo toque.'
   ]},
@@ -944,7 +965,7 @@ const CHANGELOG=[
 ];
 function maybeNews(){
   if(state.modal||!state.role||!state.ready||!state.loaded['library/seen'])return;
-  const seen=(state.docs['library/seen']||{})[state.role]||'';const last=CHANGELOG[0];
+  const seen=(state.docs['library/seen']||{})[state.role]||'';const last=NEWS()[0];
   state.newsShown=state.newsShown||{};if(last&&seen<last.v&&!state.newsShown[state.role]){state.newsShown[state.role]=true;state.modal={kind:'news'}}
 }
 function leftoverSrc(dk,mk,food){
@@ -1428,8 +1449,9 @@ function sessView(){
   return `<div class="card"><div class="card-head"><div><div class="label">Plantillas de entreno</div><h2>Sesiones</h2></div><span class="muted">${list.length} guardadas</span></div>
     <span class="muted">Una sesión es un entreno completo, por ejemplo «Día de pierna», con sus ejercicios, series, repeticiones y pesos. Después la cargas en cualquier día con un toque.</span>
     <div class="row"><div class="field"><label class="label" for="new-sess">Nombre de la sesión nueva</label><input class="input" id="new-sess" data-f="new-sess" value="${esc(state.newSess)}" placeholder="Ej: Día de pierna, Torso fuerza…"></div><button class="btn primary" data-act="sess-new">Crear sesión</button></div>
-    ${list.length?`<div class="hist">${list.map(s=>{const ex=(s.exercises||[]).map(normEx);const groups=[...new Set(ex.map(e=>e.group).filter(Boolean))];
-      return `<div class="sessrow"><div class="info"><b>${esc(s.name)}</b><span>${ex.length} ejercicio${ex.length===1?'':'s'}${groups.length?' · '+esc(groups.join(', ')):''}</span></div>
+    ${tagBar()}
+    ${list.length?`<div class="hist">${sortSess(sessFilter(list)).map(s=>{const ex=(s.exercises||[]).map(normEx);const groups=[...new Set(ex.map(e=>e.group).filter(Boolean))];
+      return `<div class="sessrow"><div class="info"><b>${esc(s.name)}</b>${tagChips(s)}<span>${ex.length} ejercicio${ex.length===1?'':'s'}${groups.length?' · '+esc(groups.join(', ')):''}</span></div>
         <div class="acts"><button class="btn small primary" data-act="sess-edit" data-id="${s.id}">Editar</button><button class="btn small" data-act="sess-dup" data-id="${s.id}">Duplicar</button>
         <button class="btn small danger" data-act="sess-del" data-id="${s.id}">${state.confirm==='sdel-'+s.id?'¿Seguro?':'Borrar'}</button></div></div>`}).join('')}</div>`
       :`<div class="empty"><span>Todavía no hay sesiones. Ponle nombre a la primera y pulsa «Crear sesión».</span></div>`}
@@ -1441,6 +1463,11 @@ function sessEditor(s){
   return `<div class="card">
     <button class="btn ghost small" data-act="sess-back" style="align-self:flex-start">‹ Todas las sesiones</button>
     <div class="field"><label class="label" for="sess-name">Nombre de la sesión</label><input class="input" id="sess-name" data-f="sess-name" value="${esc(s.name)}" style="font-family:var(--f-display);font-size:22px;font-weight:700"></div>
+    <div class="field"><label class="label" for="sess-tag">Etiquetas</label>
+      ${sTags(s).length?`<div class="stags">${sTags(s).map(t=>`<span class="stag">${esc(t)}<button type="button" data-act="sess-tag-del" data-t="${esc(t)}" aria-label="Quitar etiqueta ${esc(t)}">×</button></span>`).join('')}</div>`:''}
+      <input class="input" id="sess-tag" data-f="sess-tag" placeholder="Nueva etiqueta (Ej: Tabata) e Intro" autocomplete="off">
+      ${(()=>{const have=new Set(sTags(s).map(norm));const sug=allTags().filter(x=>!have.has(norm(x.t)));return sug.length?`<div class="stags">${sug.map(x=>`<button type="button" class="stag add" data-act="sess-tag-add" data-t="${esc(x.t)}">+ ${esc(x.t)}</button>`).join('')}</div>`:''})()}
+    </div>
     <button class="btn primary block" data-act="open-picker" data-ctx="sess">+ Añadir ejercicio</button>
     ${list.length?`<div class="exlist">${list.map((e,i)=>exEditorHTML(e,i,list.length,'sess',null)).join('')}</div>`
       :`<div class="empty"><span>Añade los ejercicios de esta sesión. Para cada uno puedes poner el trabajo, las series, las repeticiones y el peso de cada serie.</span></div>`}
@@ -1525,7 +1552,7 @@ function modalHTML(){
         <div class="row"><button class="btn" data-act="tg-check" style="flex:1">Comprobar</button>${on?`<button class="btn" data-act="tg-test" style="flex:1">Enviar prueba</button>`:''}</div>
         <button class="btn ghost" data-act="modal-close">Cerrar</button>
       </div></div></div>`;}
-  if(m.kind==='news'){const seen=(state.docs['library/seen']||{})[state.role]||'';const list=CHANGELOG.filter(c=>c.v>seen).slice(0,3);
+  if(m.kind==='news'){const seen=(state.docs['library/seen']||{})[state.role]||'';const list=NEWS().filter(c=>c.v>seen).slice(0,3);
     return `<div class="modal-bg" style="align-items:center"><div class="modal" role="dialog" aria-label="Novedades" style="border-radius:20px">
       <div class="modal-body" style="gap:14px;padding-top:20px">
         <div class="wc-h"><img src="img/pino.png" alt="" style="width:52px;height:52px"><div><div class="label">La app se ha actualizado</div><h2 style="font-size:30px">Novedades</h2></div></div>
@@ -1546,8 +1573,9 @@ function modalHTML(){
     const cur=getList('day');const list=sessions();
     return `<div class="modal-bg" data-act="modal-bg"><div class="modal" role="dialog" aria-label="Cargar sesión">
       <div class="modal-head"><div class="card-head" style="align-items:center"><h3>Cargar sesión el ${DAYS[state.gymDay].n.toLowerCase()}</h3><button class="btn small" data-act="modal-close">Cerrar</button></div>
-      ${cur.length?`<span class="muted" style="font-size:13px">Este día ya tiene ${cur.length} ejercicio${cur.length===1?'':'s'}. «Sustituir» los cambia por la sesión; «Añadir» la pone detrás.</span>`:''}</div>
-      <div class="modal-body">${list.length?list.map(s=>{const n=(s.exercises||[]).length;return `<div class="sessrow"><div class="info"><b>${esc(s.name)}</b><span>${n} ejercicio${n===1?'':'s'}</span></div><div class="acts">
+      ${cur.length?`<span class="muted" style="font-size:13px">Este día ya tiene ${cur.length} ejercicio${cur.length===1?'':'s'}. «Sustituir» los cambia por la sesión; «Añadir» la pone detrás.</span>`:''}
+      ${tagBar()}</div>
+      <div class="modal-body">${list.length?sortSess(sessFilter(list)).map(s=>{const n=(s.exercises||[]).length;return `<div class="sessrow"><div class="info"><b>${esc(s.name)}</b>${tagChips(s)}<span>${n} ejercicio${n===1?'':'s'}</span></div><div class="acts">
           ${cur.length?`<button class="btn small primary" data-act="sess-load" data-id="${s.id}" data-mode="replace">Sustituir</button><button class="btn small" data-act="sess-load" data-id="${s.id}" data-mode="append">Añadir</button>`
             :`<button class="btn small primary" data-act="sess-load" data-id="${s.id}" data-mode="replace">Usar</button>`}</div></div>`}).join('')
         :`<div class="empty"><span>No hay sesiones guardadas. Créalas en la pestaña Sesiones.</span><button class="btn primary small" data-act="go-sessions">Ir a Sesiones</button></div>`}</div>
@@ -1702,7 +1730,7 @@ document.addEventListener('click',ev=>{
     case'ask-save':{const kg=num(document.getElementById('ask-kg')?.value);if(kg==null||kg<30||kg>300){toast('Escribe el peso en kg, por ejemplo 84,6.');return}
       const al=state.modal&&state.modal.who==='alumno';saveWeight(al?{start:String(kg),startAt:Date.now()}:{target:String(kg)});
       state.asked[state.role]=true;state.modal=null;toast(al?'Punto de partida guardado':'Objetivo guardado');break}
-    case'news-ok':Store.update('library/seen',{[state.role]:CHANGELOG[0].v});state.modal=null;break;
+    case'news-ok':Store.update('library/seen',{[state.role]:(NEWS()[0]||CHANGELOG[0]).v});state.modal=null;break;
     case'ask-later':state.asked[state.role]=true;state.modal=null;break;
     case'ask-open':state.modal={kind:'ask',who:state.role==='admin'?'admin':'alumno'};break;
     case'wset-save':{const st=num(document.getElementById('ws-start')?.value),tg=num(document.getElementById('ws-target')?.value);
@@ -1761,12 +1789,15 @@ document.addEventListener('click',ev=>{
     case'sess-import-open':loadImport();return;
     case'sess-import':{const g=(state.modal.data||[]).find(x=>x.app===b.dataset.app);const s=g&&g.list.find(x=>x.id===b.dataset.id);if(!s)break;
       const exists=sessions().some(x=>norm(x.name)===norm(s.name));
-      saveSessions([...sessions(),{id:uid(),name:exists?s.name+' (de '+g.name+')':s.name,exercises:(s.exercises||[]).map(e=>({...normEx(e),uid:uid()}))}]);
+      saveSessions([...sessions(),{id:uid(),name:exists?s.name+' (de '+g.name+')':s.name,tags:sTags(s),exercises:(s.exercises||[]).map(e=>({...normEx(e),uid:uid()}))}]);
       toast(`Sesión «${s.name}» copiada de ${g.name}`);state.modal=null;break}
     case'sess-new':{const name=(state.newSess||'').trim()||('Sesión '+(sessions().length+1));const id=uid();
       saveSessions([...sessions(),{id,name,exercises:[]}]);state.newSess='';state.editSess=id;window.scrollTo(0,0);break}
     case'sess-edit':state.editSess=b.dataset.id;window.scrollTo(0,0);break;
     case'sess-back':state.editSess=null;break;
+    case'sess-filter':state.sessTag=b.dataset.t||null;break;
+    case'sess-tag-add':{const t=b.dataset.t;saveSessions(sessions().map(x=>x.id===state.editSess&&!sTags(x).some(y=>norm(y)===norm(t))?{...x,tags:[...sTags(x),t]}:x));break}
+    case'sess-tag-del':{const t=b.dataset.t;saveSessions(sessions().map(x=>x.id===state.editSess?{...x,tags:sTags(x).filter(y=>y!==t)}:x));break}
     case'sess-dup':{const s=sessions().find(x=>x.id===b.dataset.id);if(s){saveSessions([...sessions(),{id:uid(),name:s.name+' (copia)',exercises:(s.exercises||[]).map(e=>({...normEx(e),uid:uid()}))}]);toast('Sesión duplicada')}break}
     case'sess-del':if(needConfirm('sdel-'+b.dataset.id)){saveSessions(sessions().filter(s=>s.id!==b.dataset.id));toast('Sesión borrada')}return;
     case'exf-save':saveExForm(b.dataset.ctx);return;
@@ -1830,6 +1861,8 @@ const v=el.value;
     case'ex-work':mutateEx(ctx,el.dataset.uid,e=>{e.work=v});break;
     case'ex-note':mutateEx(ctx,el.dataset.uid,e=>{e.note=v.trim()});break;
     case'ex-ar-note':mutateEx(ctx,el.dataset.uid,e=>{e.arNote=v.trim()});break;
+    case'sess-tag':{const t=v.trim().replace(/\s+/g,' ');el.value='';if(!t)break;const known=allTags().find(x=>norm(x.t)===norm(t));const tt=known?known.t:t;
+      saveSessions(sessions().map(x=>x.id===state.editSess&&!sTags(x).some(y=>norm(y)===norm(tt))?{...x,tags:[...sTags(x),tt]}:x));render();setTimeout(()=>document.getElementById('sess-tag')?.focus(),0);break}
     case'sess-name':{const name=v.trim();if(name)saveSessions(sessions().map(s=>s.id===state.editSess?{...s,name}:s));break}
     case'max-kg':{const id=el.dataset.id;const kg=num(v);const old=maxes()[id]||{};const hist=Array.isArray(old.hist)?[...old.hist]:[];
       if(kg===num(old.kg))break;
