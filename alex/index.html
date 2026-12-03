@@ -160,6 +160,7 @@ textarea.input{resize:vertical;min-height:84px}
 .ex.done .title{text-decoration:line-through;text-decoration-color:var(--green)}
 .kg{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .kg .input{width:84px;padding:6px 8px}
+.kg .input.reps{width:120px}
 .kgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .statusline{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
 .badge-ok{color:var(--green)}.badge-no{color:var(--danger)}
@@ -907,6 +908,9 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-03b',title:'Novedades',items:[
+    'Si marcas «No he usado peso» (o el ejercicio es de peso corporal), ahora puedes apuntar las repes que has hecho, por ejemplo «8» o «8-7-6» si es por series. Adri lo ve en ese ejercicio.'
+  ]},
   {v:'2026-12-03',only:'admin',title:'Novedades',items:[
     'Etiquetas en las sesiones (por ejemplo «Patrones de rodilla» o «Tabata»). Se ponen al editar cada sesión y arriba de la lista puedes filtrar por etiqueta, también al cargar una sesión en un día.'
   ]},
@@ -1196,7 +1200,7 @@ function dayHeading(p){
 const wBtn=(nw,attrs)=>`<button class="iconbtn wbtn ${nw?'off':''}" ${attrs} aria-pressed="${!nw}" title="${nw?'Sin peso: solo repeticiones. Toca para que lleve peso':'Con peso. Toca para que sea solo de repeticiones'}" aria-label="${nw?'Sin peso':'Con peso'}">${IC.gym}</button>`;
 function exEditorHTML(e,i,n,ctx,prog){
   const id=`${ctx}-${e.uid}`;const mx=maxFor(e.exId);const A=`data-ctx="${ctx}" data-uid="${e.uid}"`;
-  const done=prog&&prog.done&&prog.done[e.uid];const kg=prog&&prog.kg&&prog.kg[e.uid];const nokg=prog&&prog.nokg&&prog.nokg[e.uid];
+  const done=prog&&prog.done&&prog.done[e.uid];const kg=prog&&prog.kg&&prog.kg[e.uid];const nokg=prog&&prog.nokg&&prog.nokg[e.uid];const reps=prog&&prog.reps&&prog.reps[e.uid];
   const vids=prog&&prog.videos&&prog.videos[e.uid];
   return `<div class="exa ${done?'done':''}">
     <div class="exa-head"><span class="num">${i+1}</span><div class="tt"><div class="title">${esc(e.name)}</div>${tagHTML(e.group,'')}</div>
@@ -1223,7 +1227,7 @@ function exEditorHTML(e,i,n,ctx,prog){
     <input class="input" id="n-${id}" data-f="ex-note" ${A} value="${esc(e.note)}" placeholder="Nota para Alex (descanso, técnica…)">
     <div class="arbox"><div class="arhead"><span class="label">Descanso activo</span><div class="seg"><button class="t-no" data-act="ex-ar" ${A} data-v="no" aria-pressed="${!e.ar}">No</button><button class="t-ok" data-act="ex-ar" ${A} data-v="si" aria-pressed="${e.ar}">Sí</button></div></div>
       ${e.ar?`<textarea class="input" id="ar-${id}" data-f="ex-ar-note" ${A} rows="2" placeholder="Qué hacer en el descanso: ej. 30 s de comba, movilidad de hombro, plancha…">${esc(e.arNote)}</textarea>`:''}</div>
-    ${done||kg||nokg?`<div class="statusline">${done?'<span class="badge-ok">✓ Alex lo hizo</span>':''}${kg?`<span class="muted">· usó ${esc(kg)} kg</span>`:nokg?`<span class="muted">· sin peso</span>`:''}</div>`:''}
+    ${done||kg||nokg||reps?`<div class="statusline">${done?'<span class="badge-ok">✓ Alex lo hizo</span>':''}${kg?`<span class="muted">· usó ${esc(kg)} kg</span>`:nokg?`<span class="muted">· sin peso</span>`:''}${reps?`<span class="muted">· hizo ${esc(reps)} repes</span>`:''}</div>`:''}
     ${vids&&vids.length?`<span class="label">Vídeos de Alex</span>${videosHTML(vids,false,'')}`:''}
   </div>`;
 }
@@ -1295,7 +1299,7 @@ function studentDay(w,d,p){
             return `<li><span class="sn">${j+1}</span><span><b>${esc(s.reps||'–')}</b> reps</span>${load?`<span>${load}</span>`:''}</li>`}).join('')}</ol>
           ${e.note?`<div class="coachnote">${esc(e.note)}</div>`:''}
           ${e.ar?`<div class="arnote"><span class="label">Descanso activo</span><span>${esc(e.arNote||'Sí: descansa en movimiento entre series.')}</span></div>`:''}
-          ${e.nw?`<span class="bwtag">Peso corporal · solo repeticiones</span>`:`<div class="kgrow">${g.nokg&&g.nokg[e.uid]?'':`<label class="kg" for="kg-${e.uid}">Peso usado <input class="input" id="kg-${e.uid}" data-f="prog-kg" data-uid="${e.uid}" inputmode="decimal" value="${esc((g.kg&&g.kg[e.uid])||'')}" placeholder="kg"></label>`}<label class="lefto" for="nk-${e.uid}"><input type="checkbox" id="nk-${e.uid}" data-f="prog-nokg" data-uid="${e.uid}" ${g.nokg&&g.nokg[e.uid]?'checked':''}><span>No he usado peso</span></label></div>`}
+          ${e.nw?`<div class="kgrow"><span class="bwtag">Peso corporal · solo repeticiones</span><label class="kg" for="rp-${e.uid}">Repes hechas <input class="input reps" id="rp-${e.uid}" data-f="prog-reps" data-uid="${e.uid}" value="${esc((g.reps&&g.reps[e.uid])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label></div>`:`<div class="kgrow">${g.nokg&&g.nokg[e.uid]?`<label class="kg" for="rp-${e.uid}">Repes hechas <input class="input reps" id="rp-${e.uid}" data-f="prog-reps" data-uid="${e.uid}" value="${esc((g.reps&&g.reps[e.uid])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label>`:`<label class="kg" for="kg-${e.uid}">Peso usado <input class="input" id="kg-${e.uid}" data-f="prog-kg" data-uid="${e.uid}" inputmode="decimal" value="${esc((g.kg&&g.kg[e.uid])||'')}" placeholder="kg"></label>`}<label class="lefto" for="nk-${e.uid}"><input type="checkbox" id="nk-${e.uid}" data-f="prog-nokg" data-uid="${e.uid}" ${g.nokg&&g.nokg[e.uid]?'checked':''}><span>No he usado peso</span></label></div>`}
           ${videosHTML(vids,true,`data-kind="video" data-uid="${e.uid}"`)}
           ${state.assets?`<button class="upbtn" data-act="up-video" data-uid="${e.uid}" ${state.uploading?'disabled':''}>${IC.vid}${state.uploading===upKey?'Subiendo vídeo…':'Subir vídeo para Adri'}</button>`:''}
         </div><span class="n">${i+1}</span></div>`}).join('')}</div>`;
@@ -1869,6 +1873,7 @@ const v=el.value;
       if(num(old.kg)!=null)hist.unshift({kg:old.kg,week:old.week||null});
       const cw=state.weeks['w'+curNum()]||weekList().find(x=>x.status!=='cerrada');
       Store.update('library/maxes',{byEx:{[id]:{kg:kg==null?null:String(kg),week:cw?cw.num:null,hist:hist.slice(0,10)}}});toast(kg==null?'Máximo borrado':'Máximo guardado');break}
+    case'prog-reps':patchWeek({progress:{[gk]:{reps:{[el.dataset.uid]:v.trim()}}}});break;
     case'prog-kg':{patchWeek({progress:{[gk]:{kg:{[el.dataset.uid]:v.trim()}}}});
       const ex=getList('day').find(x=>x.uid===el.dataset.uid);const kg=num(v);const mx=ex&&ex.exId?maxFor(ex.exId):null;
       if(ex&&ex.exId&&kg!=null&&kg>0&&(mx==null||kg>mx)){const old=maxes()[ex.exId]||{};const hist=Array.isArray(old.hist)?[...old.hist]:[];
