@@ -615,7 +615,7 @@ const state={
   role:null, coach:false, auth:'checking', tgRoles:null, docs:{}, exists:{}, weeks:{}, ready:false, assets:null,
   weekId:null, tab:'entreno', gymSlot:0, gymDay:todayIdx<5?todayIdx:0, foodDay:todayIdx,
   modal:null, confirm:null, extraCat:'Alcohol', extraText:'', extraTime:'',
-  exForm:{name:'',group:'Pecho',work:'',editId:null}, libSearch:'', maxSearch:'', newGroup:'', newWork:'',
+  exForm:{name:'',group:'Pecho',work:'',editId:null}, libSearch:'', maxSearch:'', progSearch:'', newGroup:'', newWork:'',
   newSess:'', editSess:null, sessTag:null, uploading:null, pending:null, xa:{day:null,kind:'Fútbol',h:1,m:0}, rvDraft:{}, cmp:{i:0,view:'front'}, bEdit:null, loaded:{}, asked:{}, anEdit:null, weighEdit:null
 };
 
@@ -1159,6 +1159,9 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-08',title:'Novedades',items:[
+    'Progreso: buscador para encontrar un ejercicio por su nombre (o por la parte del cuerpo) en la lista de ejercicios con datos.'
+  ]},
   {v:'2026-12-08b',only:'admin',title:'Novedades',items:[
     'Hasta 3 sesiones el mismo día: en Entreno pulsa «+ Otra sesión este día» (por ejemplo fuerza y luego cardio, o mañana y tarde). Cada sesión tiene sus ejercicios y '+CFG.student+' la marca por separado.',
     'Descripción de sesión: en cada sesión y en cada día puedes escribir de qué va o qué tiene que hacer. '+CFG.student+' la ve arriba del entreno.',
@@ -1859,7 +1862,9 @@ function progView(){
       <tbody>${[...sel.rows].reverse().map(r=>`<tr><td>Semana ${r.n}</td><td>${r.max!=null?fmtKg(r.max):'—'}</td><td>${r.best!=null?fmtKg(r.best):'—'}</td></tr>`).join('')}</tbody></table></details>
   </div>
   <div class="card"><div class="card-head"><div><div class="label">Toca uno para ver su gráfica</div><h3>Ejercicios con datos</h3></div><span class="muted">${all.length}</span></div>
-    ${all.map(x=>{const dd=x.cur-x.first;return `<button class="prow" data-act="prog-sel" data-id="${esc(x.id)}" aria-pressed="${x.id===sel.id}"><span class="nm"><b>${esc(x.ex.name)}</b><small>${esc(x.ex.group||'')} · desde la Semana ${x.rows[0].n}</small></span>${spark(x)}<span class="v">${fmtKg(x.cur)}${dd>0.04?`<small>+${fmtNum(dd)} kg</small>`:''}</span></button>`}).join('')}
+    <input class="input" id="prog-search" data-f="prog-search" type="search" value="${esc(state.progSearch)}" placeholder="Buscar ejercicio por nombre…" autocomplete="off" aria-label="Buscar ejercicio">
+    ${(()=>{const q=norm(state.progSearch);const l=all.filter(x=>!q||norm(x.ex.name).includes(q)||norm(x.ex.group||'').includes(q));return l.length?'':`<div class="empty"><span>Ningún ejercicio con datos se llama así.</span></div>`})()}
+    ${all.filter(x=>{const q=norm(state.progSearch);return !q||norm(x.ex.name).includes(q)||norm(x.ex.group||'').includes(q)}).map(x=>{const dd=x.cur-x.first;return `<button class="prow" data-act="prog-sel" data-id="${esc(x.id)}" aria-pressed="${x.id===sel.id}"><span class="nm"><b>${esc(x.ex.name)}</b><small>${esc(x.ex.group||'')} · desde la Semana ${x.rows[0].n}</small></span>${spark(x)}<span class="v">${fmtKg(x.cur)}${dd>0.04?`<small>+${fmtNum(dd)} kg</small>`:''}</span></button>`}).join('')}
   </div>`;
 }
 function pcTip(ev){
@@ -2313,6 +2318,7 @@ document.addEventListener('input',ev=>{
   if(f==='exf-name')state.exForm.name=el.value;
   if(f==='lib-search'){state.libSearch=el.value;render()}
   if(f==='max-search'){state.maxSearch=el.value;render()}
+  if(f==='prog-search'){state.progSearch=el.value;render()}
   if(f==='pick-q'){state.modal.q=el.value;render()}
   if(f==='new-group')state.newGroup=el.value;
   if(f==='new-work')state.newWork=el.value;
