@@ -503,7 +503,7 @@ body.tm-open{overflow:hidden}
 .tm button{color:inherit;font:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tm-top{display:flex;align-items:center;gap:10px}
 .tm-name{flex:1;text-align:center;font-family:var(--f-head);font-size:24px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tm-ic{min-width:48px;height:48px;border-radius:24px;background:rgba(0,0,0,.18)!important;font-size:20px;padding:0 12px}
+.tm-ic{min-width:48px;height:48px;border-radius:24px;background:rgba(0,0,0,.18)!important;font-size:22px;padding:0 12px;display:grid;place-items:center}
 .tm-ic.conf{background:rgba(0,0,0,.45)!important;font-size:16px;font-weight:700}
 .tm-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:0}
 .tm-phase{font-family:var(--f-head);font-size:clamp(34px,10vw,64px);text-transform:uppercase;letter-spacing:.03em;line-height:1}
@@ -515,8 +515,8 @@ body.tm-open{overflow:hidden}
 .tm-bar i,.tm-all i{display:block;height:100%;width:0;background:currentColor;border-radius:99px}
 .tm-info{display:flex;justify-content:space-between;gap:10px;font-size:18px;font-weight:700}
 .tm-ctl{display:flex;align-items:center;justify-content:center;gap:28px}
-.tm-c{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.18)!important;font-size:24px}
-.tm-c.big{width:92px;height:92px;font-size:34px;background:rgba(0,0,0,.3)!important}
+.tm-c{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.18)!important;font-size:30px;display:grid;place-items:center}
+.tm-c.big{width:92px;height:92px;font-size:46px;background:rgba(0,0,0,.3)!important}
 .tm.done .tm-c,.tm.done .tm-ic{background:rgba(246,194,27,.14)!important}
 </style>
 
@@ -728,7 +728,7 @@ function tmStart(t,opts){if(TM.on)tmClose();t=tmNorm(t);
     <button class="tm-main" data-tm="toggle" aria-label="Pausar o reanudar"><span class="tm-phase"></span><span class="tm-ex"></span><span class="tm-time"></span><span class="tm-rc"></span><span class="tm-pause">EN PAUSA · toca para seguir</span></button>
     <div class="tm-bar"><i></i></div>
     <div class="tm-info"><span class="tm-next"></span><span class="tm-left"></span></div>
-    <div class="tm-ctl"><button class="tm-c" data-tm="prev" aria-label="Anterior">⏮</button><button class="tm-c big" data-tm="toggle" aria-label="Pausar o reanudar"></button><button class="tm-c" data-tm="next" aria-label="Siguiente">⏭</button></div>
+    <div class="tm-ctl"><button class="tm-c" data-tm="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><rect x="4" y="5" width="2.6" height="14" rx="1"/><path d="M20 5.6v12.8a1 1 0 0 1-1.5.86L8.6 12.9a1 1 0 0 1 0-1.8l9.9-6.36A1 1 0 0 1 20 5.6z"/></svg></button><button class="tm-c big" data-tm="toggle" aria-label="Pausar o reanudar"></button><button class="tm-c" data-tm="next" aria-label="Siguiente"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><rect x="17.4" y="5" width="2.6" height="14" rx="1"/><path d="M4 5.6v12.8a1 1 0 0 0 1.5.86l9.9-6.36a1 1 0 0 0 0-1.8L5.5 4.74A1 1 0 0 0 4 5.6z"/></svg></button></div>
     <div class="tm-all"><i></i></div>`;
   document.body.appendChild(el);document.body.classList.add('tm-open');TM.el=el;
   el.addEventListener('click',tmClick);
@@ -753,8 +753,8 @@ function tmDraw(full){const el=TM.el;if(!el)return;const p=TM.P[TM.i],t=TM.t;
      e2.innerHTML=TM.fin?'':p.k==='work'&&ex?`<small>¡Vamos, ${esc(CFG.student)}!</small>${esc(ex)}`:nx?`<small>Siguiente</small>${esc(nx)}`:'';e2.hidden=!e2.innerHTML}
     el.querySelector('.tm-rc').textContent=TM.fin?'Buen trabajo 💪':(p.r?`Ronda ${p.r}/${t.rounds}${t.cycles>1?` · Ciclo ${p.c}/${t.cycles}`:''}`:p.c&&t.cycles>1?`Ciclo ${p.c} de ${t.cycles} terminado`:'');
     const n=TM.P[TM.i+1];el.querySelector('.tm-next').textContent=TM.fin?'':n?`Siguiente: ${n.k==='work'&&tmExName(t,n.r)?tmExName(t,n.r):TM_NAMES[n.k]} ${fmtT(n.d)}`:'Último tramo';
-    el.querySelectorAll('[data-tm="toggle"].tm-c').forEach(b=>b.textContent=TM.fin?'↺':TM.paused?'▶':'❚❚');
-    el.querySelector('[data-tm="sound"]').textContent=TM.snd?'🔊':'🔇';
+    el.querySelectorAll('[data-tm="toggle"].tm-c').forEach(b=>b.innerHTML=TM.fin?'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5H7.3A5.5 5.5 0 1 0 12 6.5V9L7.5 5.25 12 1.5V4z"/></svg>':TM.paused?'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.53.85l11.3-7.2a1 1 0 0 0 0-1.7L8.53 3.95A1 1 0 0 0 7 4.8z"/></svg>':'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>');
+    el.querySelector('[data-tm="sound"]').innerHTML=TM.snd?'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>':'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     el.querySelector('[data-tm="close"]').textContent=TM.conf?'¿Salir?':'✕';el.querySelector('[data-tm="close"]').classList.toggle('conf',TM.conf)}
   const left=TM.fin?0:(TM.paused?TM.left:Math.max(0,TM.end-Date.now()));
   el.querySelector('.tm-time').textContent=TM.fin?'0:00':fmtClock(left/1000);
