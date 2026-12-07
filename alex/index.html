@@ -485,6 +485,15 @@ body::before{background:var(--bg)}
 .tmstep .input{width:64px;text-align:center;font-family:var(--f-display);font-size:20px;font-weight:700;padding:6px 4px}
 .tmfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 .tmsum{display:flex;flex-wrap:wrap;gap:6px}
+.tmexs{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.tmex{display:flex;align-items:center;gap:8px}
+.tmex .n,.tmexlist li::marker{font-family:var(--f-display);font-weight:700;color:var(--accent)}
+.tmex .n{width:22px;text-align:right;flex:none;font-size:18px}
+.tmex .input{flex:1;min-width:0;padding:8px 10px}
+.tmexlist{margin:0;padding-left:24px;display:grid;gap:2px;font-size:15px}
+.tm-ex{display:flex;flex-direction:column;align-items:center;text-align:center;font-family:var(--f-head);font-size:clamp(30px,9vw,58px);line-height:1.05;text-transform:uppercase;padding:0 8px;overflow-wrap:anywhere}
+.tm-ex small{font-family:var(--f-display);font-size:clamp(16px,4.5vw,22px);font-weight:700;letter-spacing:.06em;opacity:.85;text-transform:none}
+.tm-ex[hidden]{display:none}
 .tmchip{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:4px 10px}
 .tmchip b{font-family:var(--f-display);font-size:16px}
 body.tm-open{overflow:hidden}
@@ -659,7 +668,8 @@ const fmtClock=s=>{s=Math.max(0,Math.ceil(s));const m=Math.floor(s/60),x=s%60;re
 const fmtLong=s=>{s=Math.round(s);const m=Math.floor(s/60),x=s%60;return m?`${m} min${x?` ${x} s`:''}`:`${x} s`};
 const parseT=v=>{v=String(v||'').trim().replace(',','.');if(!v)return 0;if(v.includes(':')){const [m,x]=v.split(':');return Math.max(0,Math.round((+m||0)*60+(+x||0)))}return Math.max(0,Math.round(+v||0))};
 function tmNorm(t){const o={...TM_DEF,...(t||{})};['prep','work','rest','cycleRest','cool'].forEach(k=>o[k]=Math.max(0,Math.min(5999,Math.round(+o[k]||0))));
-  o.rounds=Math.max(1,Math.min(99,Math.round(+o.rounds||1)));o.cycles=Math.max(1,Math.min(50,Math.round(+o.cycles||1)));if(!o.work)o.work=1;o.name=String(o.name||'Temporizador').slice(0,40);return o}
+  o.rounds=Math.max(1,Math.min(99,Math.round(+o.rounds||1)));o.cycles=Math.max(1,Math.min(50,Math.round(+o.cycles||1)));if(!o.work)o.work=1;o.name=String(o.name||'Temporizador').slice(0,40);o.ex=(Array.isArray(o.ex)?o.ex:[]).slice(0,99).map(x=>String(x||'').trim().slice(0,50));while(o.ex.length&&!o.ex[o.ex.length-1])o.ex.pop();return o}
+const tmExName=(t,r)=>r&&t.ex&&t.ex[r-1]||'';
 function tmPhases(t){t=tmNorm(t);const P=[];
   if(t.prep)P.push({k:'prep',d:t.prep});
   for(let c=1;c<=t.cycles;c++){
@@ -683,12 +693,17 @@ function tmEditor(t,ctx,done){
     <div class="field"><label class="label" for="tm-name-${ctx}">Nombre</label><input class="input" id="tm-name-${ctx}" data-f="tm-name" data-ctx="${ctx}" value="${esc(t.name)}" placeholder="Ej: Tabata" autocomplete="off"></div>
     <div class="tmrows">${TM_FIELDS.filter(show).map(([k,l,ds,kind,c])=>`<div class="tmrow ${c}"><span class="dot" aria-hidden="true"></span><div class="tl"><b>${l}</b><span>${ds}</span></div>
       <div class="tmstep"><button type="button" data-act="tm-step" data-ctx="${ctx}" data-k="${k}" data-d="-1" aria-label="Menos ${l}">−</button><input class="input" id="tm-${k}-${ctx}" data-f="tm-val" data-ctx="${ctx}" data-k="${k}" value="${kind==='t'?fmtT(t[k]):t[k]}" inputmode="${kind==='t'?'text':'numeric'}" aria-label="${l}" autocomplete="off"><button type="button" data-act="tm-step" data-ctx="${ctx}" data-k="${k}" data-d="1" aria-label="Más ${l}">+</button></div></div>`).join('')}</div>
+    <div class="tmexs"><div class="tmhead"><span class="label">Ejercicio de cada ronda (opcional)</span>${ctx==='day'&&getList('day').length?`<button class="btn small ghost" data-act="tm-ex-day" data-ctx="${ctx}">Usar los de este día</button>`:''}</div>
+      <span class="muted" style="font-size:12px">Sale en grande en cada «Entrenar» y la voz lo anuncia. Se repite igual en cada ciclo.</span>
+      ${Array.from({length:t.rounds},(_,i)=>`<label class="tmex" for="tm-ex-${ctx}-${i}"><span class="n">${i+1}</span><input class="input" id="tm-ex-${ctx}-${i}" data-f="tm-ex" data-ctx="${ctx}" data-i="${i}" list="tm-exlist" value="${esc(t.ex[i]||'')}" placeholder="Ej: Escaladores" autocomplete="off"></label>`).join('')}
+      <datalist id="tm-exlist">${[...new Set(libArr('exercises').map(x=>x&&x.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     <div class="tmfoot"><span class="muted">Duración total: <b>${fmtLong(tmTotal(t))}</b> · tiempos como 20, 1:30 o :45</span><button class="btn small" data-act="tm-start" data-ctx="${ctx}">▶ Probar</button></div>
   </div>`}
 function tmCard(t,done){t=tmNorm(t);
   return `<div class="tmcard">
     <div class="tmhead"><div><span class="label">Al final del entreno</span><h3>⏱ ${esc(t.name)}</h3></div>${done?'<span class="statusline badge-ok">✓ Hecho</span>':''}</div>
     <div class="tmsum">${TM_FIELDS.filter(([k])=>t[k]&&!(k==='cycleRest'&&t.cycles<2)).map(([k,l,,kind,c])=>`<span class="tmchip ${c}"><span class="dot" aria-hidden="true"></span>${l} <b>${kind==='t'?fmtT(t[k]):t[k]}</b></span>`).join('')}</div>
+    ${t.ex.some(Boolean)?`<ol class="tmexlist">${Array.from({length:t.rounds},(_,i)=>`<li>${esc(t.ex[i]||'—')}</li>`).join('')}</ol>`:''}
     <span class="muted">Total: <b>${fmtLong(tmTotal(t))}</b></span>
     <button class="btn primary block tm-go" data-act="tm-start" data-ctx="day">▶ ${done?'Volver a empezar':'Empezar'}</button>
   </div>`}
@@ -700,7 +715,9 @@ function tmBeep(f,d,vol){if(!TM.snd||!TM.ac)return;try{const ac=TM.ac,o=ac.creat
   g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol||.5,t0+.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+d+.02)}catch(e){}}
 function tmSay(txt){if(!TM.snd||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='es-ES';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
 function tmAnnounce(){const p=TM.P[TM.i];tmBeep(p.k==='work'?988:660,.45,.6);try{navigator.vibrate&&navigator.vibrate(p.k==='work'?[250,80,250]:300)}catch(e){}
-  setTimeout(()=>tmSay(TM_NAMES[p.k]),350);TM.last=-1}
+  const ex=tmExName(TM.t,p.r),n=TM.P[TM.i+1],nx=n&&n.k==='work'?tmExName(TM.t,n.r):'';
+  const txt=p.k==='work'&&ex?`¡Vamos, ${CFG.student}! Toca ${ex}`:(p.k!=='work'&&nx?`${TM_NAMES[p.k]}. Siguiente: ${nx}`:TM_NAMES[p.k]);
+  setTimeout(()=>tmSay(txt),350);TM.last=-1}
 async function tmWake(){try{if(navigator.wakeLock&&!TM.wl)TM.wl=await navigator.wakeLock.request('screen');TM.wl&&TM.wl.addEventListener&&TM.wl.addEventListener('release',()=>{TM.wl=null})}catch(e){}}
 function tmStart(t,opts){if(TM.on)tmClose();t=tmNorm(t);
   Object.assign(TM,{on:true,t,P:tmPhases(t),i:0,paused:false,fin:false,conf:false,snd:tmSound(),last:-1,save:opts&&opts.save,gk:opts&&opts.gk,wn:opts&&opts.wn});
@@ -708,7 +725,7 @@ function tmStart(t,opts){if(TM.on)tmClose();t=tmNorm(t);
   try{TM.ac=TM.ac||new (window.AudioContext||window.webkitAudioContext)();TM.ac.resume&&TM.ac.resume()}catch(e){}
   const el=document.createElement('div');el.id='tm';el.className='tm';el.setAttribute('role','dialog');el.setAttribute('aria-label','Temporizador '+t.name);
   el.innerHTML=`<div class="tm-top"><button class="tm-ic" data-tm="close" aria-label="Salir">✕</button><div class="tm-name">${esc(t.name)}</div><button class="tm-ic" data-tm="sound" aria-label="Sonido"></button></div>
-    <button class="tm-main" data-tm="toggle" aria-label="Pausar o reanudar"><span class="tm-phase"></span><span class="tm-time"></span><span class="tm-rc"></span><span class="tm-pause">EN PAUSA · toca para seguir</span></button>
+    <button class="tm-main" data-tm="toggle" aria-label="Pausar o reanudar"><span class="tm-phase"></span><span class="tm-ex"></span><span class="tm-time"></span><span class="tm-rc"></span><span class="tm-pause">EN PAUSA · toca para seguir</span></button>
     <div class="tm-bar"><i></i></div>
     <div class="tm-info"><span class="tm-next"></span><span class="tm-left"></span></div>
     <div class="tm-ctl"><button class="tm-c" data-tm="prev" aria-label="Anterior">⏮</button><button class="tm-c big" data-tm="toggle" aria-label="Pausar o reanudar"></button><button class="tm-c" data-tm="next" aria-label="Siguiente">⏭</button></div>
@@ -732,8 +749,10 @@ function tmDraw(full){const el=TM.el;if(!el)return;const p=TM.P[TM.i],t=TM.t;
   const k=TM.fin?'done':p.k;
   if(full){el.className='tm '+k+(TM.paused?' paused':'');
     el.querySelector('.tm-phase').textContent=TM.fin?'¡Terminado!':TM_NAMES[p.k];
+    {const ex=tmExName(t,p.r),n=TM.P[TM.i+1],nx=n&&n.k==='work'?tmExName(t,n.r):'';const e2=el.querySelector('.tm-ex');
+     e2.innerHTML=TM.fin?'':p.k==='work'&&ex?`<small>¡Vamos, ${esc(CFG.student)}!</small>${esc(ex)}`:nx?`<small>Siguiente</small>${esc(nx)}`:'';e2.hidden=!e2.innerHTML}
     el.querySelector('.tm-rc').textContent=TM.fin?'Buen trabajo 💪':(p.r?`Ronda ${p.r}/${t.rounds}${t.cycles>1?` · Ciclo ${p.c}/${t.cycles}`:''}`:p.c&&t.cycles>1?`Ciclo ${p.c} de ${t.cycles} terminado`:'');
-    const n=TM.P[TM.i+1];el.querySelector('.tm-next').textContent=TM.fin?'':n?`Siguiente: ${TM_NAMES[n.k]} ${fmtT(n.d)}`:'Último tramo';
+    const n=TM.P[TM.i+1];el.querySelector('.tm-next').textContent=TM.fin?'':n?`Siguiente: ${n.k==='work'&&tmExName(t,n.r)?tmExName(t,n.r):TM_NAMES[n.k]} ${fmtT(n.d)}`:'Último tramo';
     el.querySelectorAll('[data-tm="toggle"].tm-c').forEach(b=>b.textContent=TM.fin?'↺':TM.paused?'▶':'❚❚');
     el.querySelector('[data-tm="sound"]').textContent=TM.snd?'🔊':'🔇';
     el.querySelector('[data-tm="close"]').textContent=TM.conf?'¿Salir?':'✕';el.querySelector('[data-tm="close"]').classList.toggle('conf',TM.conf)}
@@ -1068,6 +1087,9 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-07b',title:'Novedades',items:[
+    'Temporizador: ahora se puede poner un ejercicio para cada ronda. En cada «Entrenar» sale su nombre en grande y la voz dice «¡Vamos, '+CFG.student+'! Toca Escaladores». En los descansos avisa de cuál viene después.'
+  ]},
   {v:'2026-12-07',only:'admin',title:'Novedades',items:[
     'Temporizador de intervalos (como Timer Plus): en el día de gimnasio o dentro de una sesión pulsa «Añadir temporizador» y pon preparación, entrenar, descansar, rondas, ciclos, descanso entre ciclos y enfriamiento. Con «Probar» lo ves tal cual le saldrá a '+CFG.student+'.'
   ]},
@@ -1969,6 +1991,7 @@ document.addEventListener('click',ev=>{
     case'sess-edit':state.editSess=b.dataset.id;window.scrollTo(0,0);break;
     case'sess-back':state.editSess=null;break;
     case'tm-add':{tmSet(ctx,TM_DEF);if(ctx==='day'&&isAdmin())notify('alumno',`⏱ Adri te ha puesto un temporizador al final del entreno del ${dayName(DAYS[state.gymDay].k)}.`,'tmadd-'+(w&&w.num)+DAYS[state.gymDay].k);break}
+    case'tm-ex-day':{const t=tmNorm(tmGet(ctx));const names=getList('day').map(e=>e.name);t.ex=names.slice(0,99);t.rounds=Math.max(1,Math.min(99,names.length||t.rounds));tmSet(ctx,t);toast(`${names.length} ejercicios puestos, uno por ronda`);break}
     case'tm-del':{if(state.confirm!=='tmdel-'+ctx){state.confirm='tmdel-'+ctx;break}state.confirm=null;tmSet(ctx,null);break}
     case'tm-step':{const t=tmNorm(tmGet(ctx));const fd=TM_FIELDS.find(x=>x[0]===b.dataset.k);if(!fd)break;t[fd[0]]=Math.max(fd[3]==='n'?1:0,(+t[fd[0]]||0)+(+b.dataset.d)*fd[5]);tmSet(ctx,t);break}
     case'tm-start':{const t=tmGet(ctx);if(!t)break;const k=DAYS[state.gymDay].k;tmStart(t,{save:ctx==='day'&&state.role==='alumno',gk:k,wn:w&&w.num});return}
@@ -2038,6 +2061,7 @@ const v=el.value;
     case'ex-work':mutateEx(ctx,el.dataset.uid,e=>{e.work=v});break;
     case'ex-note':mutateEx(ctx,el.dataset.uid,e=>{e.note=v.trim()});break;
     case'ex-ar-note':mutateEx(ctx,el.dataset.uid,e=>{e.arNote=v.trim()});break;
+    case'tm-ex':{const t=tmNorm(tmGet(ctx));const i=+el.dataset.i;while(t.ex.length<=i)t.ex.push('');t.ex[i]=v.trim();tmSet(ctx,t);break}
     case'tm-name':{const t=tmNorm(tmGet(ctx));t.name=v.trim()||'Temporizador';tmSet(ctx,t);break}
     case'tm-val':{const t=tmNorm(tmGet(ctx));const k=el.dataset.k;const fd=TM_FIELDS.find(x=>x[0]===k);if(!fd)break;t[k]=fd[3]==='n'?Math.max(1,parseInt(v,10)||1):parseT(v);tmSet(ctx,t);render();break}
     case'sess-tag':{const t=v.trim().replace(/\s+/g,' ');el.value='';if(!t)break;const known=allTags().find(x=>norm(x.t)===norm(t));const tt=known?known.t:t;
