@@ -731,6 +731,21 @@ function domHTML(e,g){const u=e.uid;const m=(g.dmode&&g.dmode[u])||'libre';
       :m==='last'?`<label class="kg" for="kg-${u}">Lastre <input class="input" id="kg-${u}" data-f="prog-kg" data-uid="${u}" inputmode="decimal" value="${esc((g.kg&&g.kg[u])||'')}" placeholder="kg"></label>`:''}
     <label class="kg" for="rp-${u}">Repes hechas <input class="input reps" id="rp-${u}" data-f="prog-reps" data-uid="${u}" value="${esc((g.reps&&g.reps[u])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label></div>
     <span class="muted dmhint">${m==='asis'?'Pon los kilos de ayuda (goma o máquina).':m==='last'?'Pon los kilos que te has colgado. Cuenta para tu máximo.':'Solo con tu peso.'}</span></div>`}
+const domFmt=v=>v<0?`asistida ${fmtNum(-v)} kg`:v>0?`lastrada +${fmtNum(v)} kg`:'libre';
+const fmtExS=(ex,v)=>isDom(ex)?(v>0?'+':v<0?'−':'')+fmtNum(Math.abs(v))+' kg':fmtKg(v);
+const fmtEx=(ex,v)=>isDom(ex)?domFmt(v):fmtKg(v);
+const domEff=(prog,u)=>{const m=prog&&prog.dmode&&prog.dmode[u];if(!m)return null;if(m==='libre')return 0;
+  if(m==='asis'){const a=num(prog.akg&&prog.akg[u]);return a==null?null:-Math.abs(a)}const k=num(prog.kg&&prog.kg[u]);return k==null?null:Math.abs(k)};
+function maxIfBetter(ex,kg){const mx=ex&&ex.exId?maxFor(ex.exId):null;if(!ex||!ex.exId||kg==null||(mx!=null&&kg<=mx))return;
+  if(!isDom(ex)&&kg<=0)return;
+  const old=maxes()[ex.exId]||{};const hist=Array.isArray(old.hist)?[...old.hist]:[];if(mx!=null)hist.unshift({kg:old.kg,week:old.week||null});const cw=curWeek();
+  Store.update('library/maxes',{byEx:{[ex.exId]:{kg:String(kg),week:cw?cw.num:null,hist:hist.slice(0,60)}}});
+  notify('admin',`🏆 ${CFG.student}: ${mx==null?'primer récord':'nuevo récord'} en ${ex.name}: ${fmtEx(ex,kg)}.`);
+  toast(mx==null?`Primer récord en ${ex.name}: ${fmtEx(ex,kg)}`:`¡Nuevo récord en ${ex.name}! ${fmtEx(ex,mx)} → ${fmtEx(ex,kg)}`)}
+function domCheck(u){const gk=DAYS[state.gymDay].k;const w=curWeek();const prog=w&&(w.progress||{})[gk];const ex=getList('day').find(x=>x.uid===u);
+  if(!ex||!isDom(ex))return;let m=prog&&prog.dmode&&prog.dmode[u];
+  if(!m){if(!(prog&&prog.reps&&prog.reps[u]))return;m='libre'}
+  const e=m==='libre'?0:domEff(prog,u);if(e!=null)maxIfBetter(ex,e)}
 const domLabel=(prog,u)=>{const m=prog&&prog.dmode&&prog.dmode[u];if(!m)return'';const ak=prog.akg&&prog.akg[u],kg=prog.kg&&prog.kg[u];
   return m==='asis'?`asistida${ak?` (${ak} kg de ayuda)`:''}`:m==='last'?`lastrada${kg?` (+${kg} kg)`:''}`:'libre'};
 const tmExName=(t,r)=>r&&t.ex&&t.ex[r-1]||'';
@@ -922,7 +937,7 @@ async function tgStatus(){
 const LIB=()=>state.docs['library/main']||{};
 const sessions=()=>{const l=(state.docs['library/sessions']||{}).list;return Array.isArray(l)?l:[]};
 const maxes=()=>(state.docs['library/maxes']||{}).byEx||{};
-const maxFor=id=>{const m=maxes()[id];return m&&num(m.kg)?num(m.kg):null};
+const maxFor=id=>{const m=maxes()[id];return m&&num(m.kg)!=null?num(m.kg):null};
 const SH_KEYS=['exercises','customGroups','customWorks'];
 const SH=()=>state.docs['@shared/library/exercises']||null;
 const shSrc=()=>SH()||LIB();
@@ -1173,6 +1188,9 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-17b',title:'Novedades',items:[
+    'Dominadas con récord: asistida cuenta en negativo (25 kg de ayuda = −25), libre es 0 y lastrada en positivo (+15). Si bajas la ayuda o subes el lastre, se actualiza el récord y sale en Progreso.'
+  ]},
   {v:'2026-12-17',title:'Novedades',items:[
     'Dominadas: ahora eliges si las has hecho libres, asistidas o lastradas. Asistida pide los kilos de ayuda, lastrada los kilos de lastre (cuentan para el máximo), y en las tres puedes apuntar las repes.'
   ]},
@@ -1814,8 +1832,8 @@ function maxView(){
     ${!libArr('exercises').length?`<div class="empty"><span>Adri todavía no ha creado ejercicios. Cuando lo haga, aparecerán aquí.</span></div>`:''}
     ${Object.keys(byG).sort().map(g=>`<div class="libgroup"><div class="label">${esc(g)}</div>
       ${byG[g].sort((a,b)=>a.name.localeCompare(b.name)).map(e=>{const m=mx[e.id]||{};const h=Array.isArray(m.hist)?m.hist:[];
-        return `<div class="maxrow"><div class="nm"><b>${esc(e.name)}</b><small>${m.kg?`Actualizado en la Semana ${esc(m.week||'?')}${h[0]?` · antes ${fmtKg(num(h[0].kg)||0)}`:''}`:'Sin máximo todavía'}</small></div>
-          <label class="kgin" for="mx-${e.id}"><input class="input" id="mx-${e.id}" data-f="max-kg" data-id="${e.id}" inputmode="decimal" value="${esc(m.kg||'')}" placeholder="—"><span class="muted">kg</span></label></div>`}).join('')}</div>`).join('')}
+        return `<div class="maxrow"><div class="nm"><b>${esc(e.name)}</b><small>${isDom(e)?`<span class="dmmax">${m.kg!=null&&m.kg!==''?esc(domFmt(num(m.kg))):''}</span> · −kg asistida, 0 libre, +kg lastre · `:''}${m.kg?`Actualizado en la Semana ${esc(m.week||'?')}${h[0]?` · antes ${fmtEx(e,num(h[0].kg)||0)}`:''}`:'Sin máximo todavía'}</small></div>
+          <label class="kgin" for="mx-${e.id}"><input class="input" id="mx-${e.id}" data-f="max-kg" data-id="${e.id}" inputmode="${isDom(e)?'text':'decimal'}" value="${esc(m.kg||'')}" placeholder="—"><span class="muted">kg</span></label></div>`}).join('')}</div>`).join('')}
   </div>`;
 }
 
@@ -1826,12 +1844,15 @@ function progSeries(){
   weekList().forEach(w=>{const pr=w.progress||{};Object.keys(pr).forEach(sk=>{const g=pr[sk];if(!g||!g.kg)return;const ex=dayPlan(w,sk).exercises||[];
     Object.entries(g.kg).forEach(([u,v])=>{const kg=num(v);if(kg==null||kg<=0||(g.nokg&&g.nokg[u]))return;const e=ex.find(x=>x&&x.uid===u);if(!e||!e.exId)return;
       const o=get(e.exId).best;o[w.num]=Math.max(o[w.num]||0,kg)})})});
+  weekList().forEach(w=>{const pr=w.progress||{};Object.keys(pr).forEach(sk=>{const g=pr[sk];if(!g||!g.dmode)return;const ex=dayPlan(w,sk).exercises||[];
+    Object.keys(g.dmode).forEach(u=>{const v=g.dmode[u]==='libre'?0:domEff(g,u);if(v==null)return;const e=ex.find(x=>x&&x.uid===u);if(!e||!e.exId)return;
+      const o=get(e.exId).best;o[w.num]=o[w.num]==null?v:Math.max(o[w.num],v)})})});
   Object.entries(maxes()).forEach(([id,m])=>{if(!m)return;const pts=[...(Array.isArray(m.hist)?m.hist:[])].reverse();if(num(m.kg)!=null)pts.push({kg:m.kg,week:m.week});
     pts.forEach(p=>{const kg=num(p&&p.kg),wk=+(p&&p.week);if(kg==null||!wk)return;get(id).max[wk]=kg})});
   return Object.entries(out).map(([id,o])=>{const ex=findEx(id);if(!ex)return null;
     const weeks=[...new Set([...Object.keys(o.best),...Object.keys(o.max)].map(Number))].sort((a,b)=>a-b);if(!weeks.length)return null;
     let run=null;const rows=weeks.map(n=>{if(o.max[n]!=null)run=o.max[n];return {n,max:run,best:o.best[n]??null}});
-    const vals=rows.map(r=>Math.max(r.max??0,r.best??0)).filter(v=>v>0);
+    const vals=rows.map(r=>{const vv=[r.max,r.best].filter(x=>x!=null);return vv.length?Math.max(...vv):null}).filter(v=>v!=null&&(v>0||isDom(ex)));if(!vals.length)return null;
     return {id,ex,rows,first:vals[0],cur:vals[vals.length-1],top:Math.max(...vals),last:weeks[weeks.length-1]}}).filter(Boolean)
     .sort((a,b)=>(b.last-a.last)||a.ex.name.localeCompare(b.ex.name,'es'));
 }
@@ -1840,7 +1861,7 @@ function niceTicks(lo,hi){const span=Math.max(1,hi-lo);const raw=span/4;const p=
 function progChart(sr){
   const W=Math.round(Math.min(640,Math.max(300,((document.getElementById('app')||{}).clientWidth||640)-70))),H=W<480?220:250,L=40,Rr=56,T=14,B=30;const rows=sr.rows;
   const vals=rows.flatMap(r=>[r.max,r.best]).filter(v=>v!=null);let lo=Math.min(...vals),hi=Math.max(...vals);if(lo===hi){lo-=5;hi+=5}
-  const ticks=niceTicks(Math.max(0,lo-(hi-lo)*.1),hi+(hi-lo)*.1);const y0=ticks[0],y1=ticks[ticks.length-1];
+  const ticks=niceTicks(lo<0?lo-(hi-lo)*.1:Math.max(0,lo-(hi-lo)*.1),hi+(hi-lo)*.1);const y0=ticks[0],y1=ticks[ticks.length-1];
   const n0=rows[0].n,n1=rows[rows.length-1].n;const X=n=>n1===n0?L+(W-L-Rr)/2:L+(n-n0)/(n1-n0)*(W-L-Rr);const Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
   const grid=ticks.map(t=>`<line x1="${L}" x2="${W-Rr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L-8}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmtNum(t)}</text>`).join('');
   const step=Math.max(1,Math.ceil(rows.length/8));
@@ -1857,7 +1878,7 @@ function progChart(sr){
       ${bp?`<path d="${bp}" fill="none" stroke="${PC.best}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`:''}
       ${mr.map(r=>`<circle cx="${X(r.n)}" cy="${Y(r.max)}" r="4.5" fill="${PC.max}" stroke="var(--surface)" stroke-width="2"/>`).join('')}
       ${br.map(r=>`<circle cx="${X(r.n)}" cy="${Y(r.best)}" r="4.5" fill="${PC.best}" stroke="var(--surface)" stroke-width="2"/>`).join('')}
-      ${lastM?`<text x="${X(lastM.n)+8}" y="${Y(lastM.max)+4}" font-size="12" font-weight="700" fill="var(--ink)">${fmtKg(lastM.max)}</text>`:''}
+      ${lastM?`<text x="${X(lastM.n)+8}" y="${Y(lastM.max)+4}" font-size="12" font-weight="700" fill="var(--ink)">${isDom(sr.ex)?fmtNum(lastM.max)+' kg':fmtKg(lastM.max)}</text>`:''}
       ${hits}</svg><div class="pc-tip" hidden></div></div>`;
 }
 function spark(sr){const W=84,H=30;const v=sr.rows.map(r=>r.max??r.best).filter(x=>x!=null);if(v.length<2)return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><circle cx="${W-4}" cy="${H/2}" r="3" fill="${PC.max}"/></svg>`;
@@ -1871,12 +1892,13 @@ function progView(){
   let sel=all.find(x=>x.id===state.progEx);if(!sel){sel=all[0];state.progEx=sel.id}
   const d=sel.cur-sel.first;
   return `<div class="card"><div class="card-head"><div><div class="label">Pesos máximos · ${esc(sel.ex.group||'')}</div><h2>${esc(sel.ex.name)}</h2></div></div>
-    <div class="pstats"><div class="pstat"><span class="label">Ahora</span><b>${fmtKg(sel.cur)}</b></div><div class="pstat"><span class="label">Inicio</span><b>${fmtKg(sel.first)}</b></div>
+    <div class="pstats"><div class="pstat"><span class="label">Ahora</span><b>${fmtExS(sel.ex,sel.cur)}</b></div><div class="pstat"><span class="label">Inicio</span><b>${fmtExS(sel.ex,sel.first)}</b></div>
       <div class="pstat"><span class="label">Mejora</span><b class="${d>0.04?'up':''}">${fmtSigned(d,' kg')}</b></div></div>
+    ${isDom(sel.ex)?`<span class="muted" style="font-size:12px">En dominadas: asistida cuenta en negativo (−25 = 25 kg de ayuda), libre es 0 y lastrada en positivo. Cuanto más arriba, mejor.</span>`:''}
     <div class="pc-legend"><span><i style="background:${PC.max}"></i>Máximo apuntado</span><span><i class="dot" style="background:${PC.best}"></i>Peso más alto usado esa semana</span></div>
     ${progChart(sel)}
     <details class="pdet"><summary>Ver los datos semana a semana</summary><table class="ptable"><thead><tr><th>Semana</th><th>Máximo</th><th>Peso más alto usado</th></tr></thead>
-      <tbody>${[...sel.rows].reverse().map(r=>`<tr><td>Semana ${r.n}</td><td>${r.max!=null?fmtKg(r.max):'—'}</td><td>${r.best!=null?fmtKg(r.best):'—'}</td></tr>`).join('')}</tbody></table></details>
+      <tbody>${[...sel.rows].reverse().map(r=>`<tr><td>Semana ${r.n}</td><td>${r.max!=null?fmtEx(sel.ex,r.max):'—'}</td><td>${r.best!=null?fmtEx(sel.ex,r.best):'—'}</td></tr>`).join('')}</tbody></table></details>
   </div>
   <div class="card"><div class="card-head"><div><div class="label">Toca uno para ver su gráfica</div><h3>Ejercicios con datos</h3></div><span class="muted">${all.length}</span></div>
     <input class="input" id="prog-search" data-f="prog-search" type="search" value="${esc(state.progSearch)}" placeholder="Buscar ejercicio por nombre…" autocomplete="off" aria-label="Buscar ejercicio">
@@ -2218,7 +2240,7 @@ document.addEventListener('click',ev=>{
       saveSessions([...sessions(),{id,name,exercises:[]}]);state.newSess='';state.editSess=id;window.scrollTo(0,0);break}
     case'sess-edit':state.editSess=b.dataset.id;window.scrollTo(0,0);break;
     case'sess-back':state.editSess=null;break;
-    case'prog-dmode':{const u=b.dataset.uid,v=b.dataset.v,gk=DAYS[state.gymDay].k;patchWeek({progress:{[gk]:{dmode:{[u]:v},kg:{[u]:''},akg:{[u]:''},nokg:{[u]:v!=='last'}}}});break}
+    case'prog-dmode':{const u=b.dataset.uid,v=b.dataset.v,gk=DAYS[state.gymDay].k;patchWeek({progress:{[gk]:{dmode:{[u]:v},kg:{[u]:''},akg:{[u]:''},nokg:{[u]:v!=='last'}}}});if(v==='libre')domCheck(u);break}
     case'tm-add':{tmSet(ctx,TM_DEF);if(ctx==='day'&&isAdmin())notify('alumno',`⏱ Adri te ha puesto un temporizador al final del entreno del ${dayName(GK())}.`,'tmadd-'+(w&&w.num)+GK());break}
     case'tm-ex-day':{const t=tmNorm(tmGet(ctx));const names=getList('day').map(e=>e.name);t.ex=names.slice(0,99);t.rounds=Math.max(1,Math.min(99,names.length||t.rounds));tmSet(ctx,t);toast(`${names.length} ejercicios puestos, uno por ronda`);break}
     case'tm-del':{if(state.confirm!=='tmdel-'+ctx){state.confirm='tmdel-'+ctx;break}state.confirm=null;tmSet(ctx,null);break}
@@ -2306,15 +2328,10 @@ const v=el.value;
       if(num(old.kg)!=null)hist.unshift({kg:old.kg,week:old.week||null});
       const cw=state.weeks['w'+curNum()]||weekList().find(x=>x.status!=='cerrada');
       Store.update('library/maxes',{byEx:{[id]:{kg:kg==null?null:String(kg),week:cw?cw.num:null,hist:hist.slice(0,60)}}});toast(kg==null?'Máximo borrado':'Máximo guardado');break}
-    case'prog-akg':patchWeek({progress:{[gk]:{akg:{[el.dataset.uid]:v.trim()}}}});break;
-    case'prog-reps':patchWeek({progress:{[gk]:{reps:{[el.dataset.uid]:v.trim()}}}});break;
-    case'prog-kg':{patchWeek({progress:{[gk]:{kg:{[el.dataset.uid]:v.trim()}}}});
-      const ex=getList('day').find(x=>x.uid===el.dataset.uid);const kg=num(v);const mx=ex&&ex.exId?maxFor(ex.exId):null;
-      if(ex&&ex.exId&&kg!=null&&kg>0&&(mx==null||kg>mx)){const old=maxes()[ex.exId]||{};const hist=Array.isArray(old.hist)?[...old.hist]:[];
-        if(mx!=null)hist.unshift({kg:old.kg,week:old.week||null});const cw=curWeek();
-        Store.update('library/maxes',{byEx:{[ex.exId]:{kg:String(kg),week:cw?cw.num:null,hist:hist.slice(0,60)}}});
-        notify('admin',`🏆 ${CFG.student}: ${mx==null?'primer máximo':'nuevo máximo'} en ${ex.name}: ${fmtKg(kg)}.`);
-        toast(mx==null?`Primer máximo en ${ex.name}: ${fmtKg(kg)}`:`¡Nuevo máximo en ${ex.name}! ${fmtKg(mx)} → ${fmtKg(kg)}`)}
+    case'prog-akg':patchWeek({progress:{[gk]:{akg:{[el.dataset.uid]:v.trim()}}}});domCheck(el.dataset.uid);break;
+    case'prog-reps':patchWeek({progress:{[gk]:{reps:{[el.dataset.uid]:v.trim()}}}});domCheck(el.dataset.uid);break;
+    case'prog-kg':{const u=el.dataset.uid;patchWeek({progress:{[gk]:{kg:{[u]:v.trim()}}}});
+      const ex=getList('day').find(x=>x.uid===u);if(ex&&isDom(ex))domCheck(u);else maxIfBetter(ex,num(v));
       break}
     case'prog-nokg':{const u=el.dataset.uid;patchWeek({progress:{[gk]:{nokg:{[u]:el.checked},...(el.checked?{kg:{[u]:''}}:{})}}});render();break}
     case'prog-note':patchWeek({progress:{[gk]:{note:v.trim()}}});break;
