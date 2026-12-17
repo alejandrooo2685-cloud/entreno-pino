@@ -161,6 +161,10 @@ textarea.input{resize:vertical;min-height:84px}
 .kg{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .kg .input{width:84px;padding:6px 8px}
 .kg .input.reps{width:120px}
+.domrow{display:flex;flex-direction:column;gap:8px}
+.dmseg{max-width:330px;flex-wrap:nowrap}
+.dmseg button{padding:9px 4px;min-width:0;font-size:13px}
+.dmhint{font-size:12px}
 .kgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .statusline{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
 .badge-ok{color:var(--green)}.badge-no{color:var(--danger)}
@@ -719,6 +723,16 @@ const fmtLong=s=>{s=Math.round(s);const m=Math.floor(s/60),x=s%60;return m?`${m}
 const parseT=v=>{v=String(v||'').trim().replace(',','.');if(!v)return 0;if(v.includes(':')){const [m,x]=v.split(':');return Math.max(0,Math.round((+m||0)*60+(+x||0)))}return Math.max(0,Math.round(+v||0))};
 function tmNorm(t){const o={...TM_DEF,...(t||{})};['prep','work','rest','cycleRest','cool'].forEach(k=>o[k]=Math.max(0,Math.min(5999,Math.round(+o[k]||0))));
   o.rounds=Math.max(1,Math.min(99,Math.round(+o.rounds||1)));o.cycles=Math.max(1,Math.min(50,Math.round(+o.cycles||1)));if(!o.work)o.work=1;o.name=String(o.name||'Temporizador').slice(0,40);o.ex=(Array.isArray(o.ex)?o.ex:[]).slice(0,99).map(x=>String(x||'').trim().slice(0,50));while(o.ex.length&&!o.ex[o.ex.length-1])o.ex.pop();return o}
+const isDom=e=>!!e&&norm(e.name||'').includes('dominad');
+const DMODES=[['libre','Libre'],['asis','Asistida'],['last','Lastrada']];
+function domHTML(e,g){const u=e.uid;const m=(g.dmode&&g.dmode[u])||'libre';
+  return `<div class="domrow"><div class="seg dmseg" role="group" aria-label="Cómo has hecho las dominadas">${DMODES.map(([k,l])=>`<button type="button" data-act="prog-dmode" data-uid="${u}" data-v="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div>
+    <div class="kgrow">${m==='asis'?`<label class="kg" for="ak-${u}">Asistencia <input class="input" id="ak-${u}" data-f="prog-akg" data-uid="${u}" inputmode="decimal" value="${esc((g.akg&&g.akg[u])||'')}" placeholder="kg"></label>`
+      :m==='last'?`<label class="kg" for="kg-${u}">Lastre <input class="input" id="kg-${u}" data-f="prog-kg" data-uid="${u}" inputmode="decimal" value="${esc((g.kg&&g.kg[u])||'')}" placeholder="kg"></label>`:''}
+    <label class="kg" for="rp-${u}">Repes hechas <input class="input reps" id="rp-${u}" data-f="prog-reps" data-uid="${u}" value="${esc((g.reps&&g.reps[u])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label></div>
+    <span class="muted dmhint">${m==='asis'?'Pon los kilos de ayuda (goma o máquina).':m==='last'?'Pon los kilos que te has colgado. Cuenta para tu máximo.':'Solo con tu peso.'}</span></div>`}
+const domLabel=(prog,u)=>{const m=prog&&prog.dmode&&prog.dmode[u];if(!m)return'';const ak=prog.akg&&prog.akg[u],kg=prog.kg&&prog.kg[u];
+  return m==='asis'?`asistida${ak?` (${ak} kg de ayuda)`:''}`:m==='last'?`lastrada${kg?` (+${kg} kg)`:''}`:'libre'};
 const tmExName=(t,r)=>r&&t.ex&&t.ex[r-1]||'';
 function tmPhases(t){t=tmNorm(t);const P=[];
   if(t.prep)P.push({k:'prep',d:t.prep});
@@ -1159,6 +1173,9 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-17',title:'Novedades',items:[
+    'Dominadas: ahora eliges si las has hecho libres, asistidas o lastradas. Asistida pide los kilos de ayuda, lastrada los kilos de lastre (cuentan para el máximo), y en las tres puedes apuntar las repes.'
+  ]},
   {v:'2026-12-08',title:'Novedades',items:[
     'Progreso: buscador para encontrar un ejercicio por su nombre (o por la parte del cuerpo) en la lista de ejercicios con datos.'
   ]},
@@ -1492,7 +1509,7 @@ function dayHeading(p){
 const wBtn=(nw,attrs)=>`<button class="iconbtn wbtn ${nw?'off':''}" ${attrs} aria-pressed="${!nw}" title="${nw?'Sin peso: solo repeticiones. Toca para que lleve peso':'Con peso. Toca para que sea solo de repeticiones'}" aria-label="${nw?'Sin peso':'Con peso'}">${IC.gym}</button>`;
 function exEditorHTML(e,i,n,ctx,prog){
   const id=`${ctx}-${e.uid}`;const mx=maxFor(e.exId);const A=`data-ctx="${ctx}" data-uid="${e.uid}"`;
-  const done=prog&&prog.done&&prog.done[e.uid];const kg=prog&&prog.kg&&prog.kg[e.uid];const nokg=prog&&prog.nokg&&prog.nokg[e.uid];const reps=prog&&prog.reps&&prog.reps[e.uid];
+  const done=prog&&prog.done&&prog.done[e.uid];const kg=prog&&prog.kg&&prog.kg[e.uid];const nokg=prog&&prog.nokg&&prog.nokg[e.uid];const reps=prog&&prog.reps&&prog.reps[e.uid];const dml=domLabel(prog,e.uid);
   const vids=prog&&prog.videos&&prog.videos[e.uid];
   return `<div class="exa ${done?'done':''}">
     <div class="exa-head"><span class="num">${i+1}</span><div class="tt"><div class="title">${esc(e.name)}</div>${tagHTML(e.group,'')}</div>
@@ -1519,7 +1536,7 @@ function exEditorHTML(e,i,n,ctx,prog){
     <input class="input" id="n-${id}" data-f="ex-note" ${A} value="${esc(e.note)}" placeholder="Nota para Juanma (descanso, técnica…)">
     <div class="arbox"><div class="arhead"><span class="label">Descanso activo</span><div class="seg"><button class="t-no" data-act="ex-ar" ${A} data-v="no" aria-pressed="${!e.ar}">No</button><button class="t-ok" data-act="ex-ar" ${A} data-v="si" aria-pressed="${e.ar}">Sí</button></div></div>
       ${e.ar?`<textarea class="input" id="ar-${id}" data-f="ex-ar-note" ${A} rows="2" placeholder="Qué hacer en el descanso: ej. 30 s de comba, movilidad de hombro, plancha…">${esc(e.arNote)}</textarea>`:''}</div>
-    ${done||kg||nokg||reps?`<div class="statusline">${done?'<span class="badge-ok">✓ Juanma lo hizo</span>':''}${kg?`<span class="muted">· usó ${esc(kg)} kg</span>`:nokg?`<span class="muted">· sin peso</span>`:''}${reps?`<span class="muted">· hizo ${esc(reps)} repes</span>`:''}</div>`:''}
+    ${done||kg||nokg||reps||dml?`<div class="statusline">${done?'<span class="badge-ok">✓ Juanma lo hizo</span>':''}${dml?`<span class="muted">· ${esc(dml)}</span>`:kg?`<span class="muted">· usó ${esc(kg)} kg</span>`:nokg?`<span class="muted">· sin peso</span>`:''}${reps?`<span class="muted">· hizo ${esc(reps)} repes</span>`:''}</div>`:''}
     ${vids&&vids.length?`<span class="label">Vídeos de Juanma</span>${videosHTML(vids,false,'')}`:''}
   </div>`;
 }
@@ -1597,7 +1614,7 @@ function studentDay(w,d,p){
             return `<li><span class="sn">${j+1}</span><span><b>${esc(s.reps||'–')}</b> reps</span>${load?`<span>${load}</span>`:''}</li>`}).join('')}</ol>
           ${e.note?`<div class="coachnote">${esc(e.note)}</div>`:''}
           ${e.ar?`<div class="arnote"><span class="label">Descanso activo</span><span>${esc(e.arNote||'Sí: descansa en movimiento entre series.')}</span></div>`:''}
-          ${e.nw?`<div class="kgrow"><span class="bwtag">Peso corporal · solo repeticiones</span><label class="kg" for="rp-${e.uid}">Repes hechas <input class="input reps" id="rp-${e.uid}" data-f="prog-reps" data-uid="${e.uid}" value="${esc((g.reps&&g.reps[e.uid])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label></div>`:`<div class="kgrow">${g.nokg&&g.nokg[e.uid]?`<label class="kg" for="rp-${e.uid}">Repes hechas <input class="input reps" id="rp-${e.uid}" data-f="prog-reps" data-uid="${e.uid}" value="${esc((g.reps&&g.reps[e.uid])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label>`:`<label class="kg" for="kg-${e.uid}">Peso usado <input class="input" id="kg-${e.uid}" data-f="prog-kg" data-uid="${e.uid}" inputmode="decimal" value="${esc((g.kg&&g.kg[e.uid])||'')}" placeholder="kg"></label>`}<label class="lefto" for="nk-${e.uid}"><input type="checkbox" id="nk-${e.uid}" data-f="prog-nokg" data-uid="${e.uid}" ${g.nokg&&g.nokg[e.uid]?'checked':''}><span>No he usado peso</span></label></div>`}
+          ${isDom(e)?domHTML(e,g):e.nw?`<div class="kgrow"><span class="bwtag">Peso corporal · solo repeticiones</span><label class="kg" for="rp-${e.uid}">Repes hechas <input class="input reps" id="rp-${e.uid}" data-f="prog-reps" data-uid="${e.uid}" value="${esc((g.reps&&g.reps[e.uid])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label></div>`:`<div class="kgrow">${g.nokg&&g.nokg[e.uid]?`<label class="kg" for="rp-${e.uid}">Repes hechas <input class="input reps" id="rp-${e.uid}" data-f="prog-reps" data-uid="${e.uid}" value="${esc((g.reps&&g.reps[e.uid])||'')}" placeholder="Ej: 8 o 8-7-6" autocomplete="off"></label>`:`<label class="kg" for="kg-${e.uid}">Peso usado <input class="input" id="kg-${e.uid}" data-f="prog-kg" data-uid="${e.uid}" inputmode="decimal" value="${esc((g.kg&&g.kg[e.uid])||'')}" placeholder="kg"></label>`}<label class="lefto" for="nk-${e.uid}"><input type="checkbox" id="nk-${e.uid}" data-f="prog-nokg" data-uid="${e.uid}" ${g.nokg&&g.nokg[e.uid]?'checked':''}><span>No he usado peso</span></label></div>`}
           ${videosHTML(vids,true,`data-kind="video" data-uid="${e.uid}"`)}
           ${state.assets?`<button class="upbtn" data-act="up-video" data-uid="${e.uid}" ${state.uploading?'disabled':''}>${IC.vid}${state.uploading===upKey?'Subiendo vídeo…':'Subir vídeo para Adri'}</button>`:''}
         </div><span class="n">${i+1}</span></div>`}).join('')}</div>`;
@@ -2201,6 +2218,7 @@ document.addEventListener('click',ev=>{
       saveSessions([...sessions(),{id,name,exercises:[]}]);state.newSess='';state.editSess=id;window.scrollTo(0,0);break}
     case'sess-edit':state.editSess=b.dataset.id;window.scrollTo(0,0);break;
     case'sess-back':state.editSess=null;break;
+    case'prog-dmode':{const u=b.dataset.uid,v=b.dataset.v,gk=DAYS[state.gymDay].k;patchWeek({progress:{[gk]:{dmode:{[u]:v},kg:{[u]:''},akg:{[u]:''},nokg:{[u]:v!=='last'}}}});break}
     case'tm-add':{tmSet(ctx,TM_DEF);if(ctx==='day'&&isAdmin())notify('alumno',`⏱ Adri te ha puesto un temporizador al final del entreno del ${dayName(GK())}.`,'tmadd-'+(w&&w.num)+GK());break}
     case'tm-ex-day':{const t=tmNorm(tmGet(ctx));const names=getList('day').map(e=>e.name);t.ex=names.slice(0,99);t.rounds=Math.max(1,Math.min(99,names.length||t.rounds));tmSet(ctx,t);toast(`${names.length} ejercicios puestos, uno por ronda`);break}
     case'tm-del':{if(state.confirm!=='tmdel-'+ctx){state.confirm='tmdel-'+ctx;break}state.confirm=null;tmSet(ctx,null);break}
@@ -2288,6 +2306,7 @@ const v=el.value;
       if(num(old.kg)!=null)hist.unshift({kg:old.kg,week:old.week||null});
       const cw=state.weeks['w'+curNum()]||weekList().find(x=>x.status!=='cerrada');
       Store.update('library/maxes',{byEx:{[id]:{kg:kg==null?null:String(kg),week:cw?cw.num:null,hist:hist.slice(0,60)}}});toast(kg==null?'Máximo borrado':'Máximo guardado');break}
+    case'prog-akg':patchWeek({progress:{[gk]:{akg:{[el.dataset.uid]:v.trim()}}}});break;
     case'prog-reps':patchWeek({progress:{[gk]:{reps:{[el.dataset.uid]:v.trim()}}}});break;
     case'prog-kg':{patchWeek({progress:{[gk]:{kg:{[el.dataset.uid]:v.trim()}}}});
       const ex=getList('day').find(x=>x.uid===el.dataset.uid);const kg=num(v);const mx=ex&&ex.exId?maxFor(ex.exId):null;
