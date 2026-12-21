@@ -1188,6 +1188,9 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-21',title:'Novedades',items:[
+    'Días de deporte: ahora puedes subir fotos (por ejemplo la captura de Strava con los kilómetros y el ritmo). Adri las ve en ese día y le llega un aviso.'
+  ]},
   {v:'2026-12-17b',title:'Novedades',items:[
     'Dominadas con récord: asistida cuenta en negativo (25 kg de ayuda = −25), libre es 0 y lastrada en positivo (+15). Si bajas la ayuda o subes el lastre, se actualiza el récord y sale en Progreso.'
   ]},
@@ -1441,7 +1444,7 @@ function workSelect(id,val,attrs){
 function photosHTML(list,canDel,delAttrs,addAttrs){
   const ph=Array.isArray(list)?list:[];
   const up=state.uploading;
-  return `<div class="media">${ph.map(p=>`<div class="thumb"><button class="thumb-btn" data-act="lightbox" data-id="${esc(p.id)}" aria-label="Ver foto"><img src="${blob(esc(p.id))}" alt="Foto de la comida" loading="lazy"></button>
+  return `<div class="media">${ph.map(p=>`<div class="thumb"><button class="thumb-btn" data-act="lightbox" data-id="${esc(p.id)}" aria-label="Ver foto"><img src="${blob(esc(p.id))}" alt="Foto" loading="lazy"></button>
       ${canDel?`<button class="mdel" data-act="media-del" data-id="${esc(p.id)}" ${delAttrs} aria-label="Borrar foto">${state.confirm==='mdel-'+p.id?'?':'×'}</button>`:''}</div>`).join('')}
     ${addAttrs?`<button class="thumb-add" ${addAttrs} ${up?'disabled':''}>${IC.cam}<span>${up&&addAttrs.includes(up)?'Subiendo…':'Añadir foto'}</span></button>`:''}</div>`;
 }
@@ -1591,7 +1594,8 @@ function adminDay(w,d,p){
         <div class="field"><label class="label" for="sport-m">Minutos</label><select class="input" id="sport-m" data-f="sport-m">${[0,15,30,45].map(v=>`<option value="${v}" ${+m===v?'selected':''}>${v} min</option>`).join('')}</select></div>
       </div>
       <div class="field"><label class="label" for="day-reason">Nota</label><input class="input" id="day-reason" data-f="day-reason" value="${esc(p.reason||'')}" placeholder="Ej: Partido con los de clase, cuenta como cardio"></div>
-      ${progressBadge(dayProg(w,GK()))}`;
+      ${progressBadge(dayProg(w,GK()))}
+      ${(dayProg(w,GK()).photos||[]).length?`<div class="field"><span class="label">Fotos de ${esc(CFG.student)}</span>${photosHTML(dayProg(w,GK()).photos,false,'','')}</div>`:''}`;
   }
   if(t==='rest'){
     html+=`<div class="field"><label class="label" for="day-reason">Motivo (opcional)</label><input class="input" id="day-reason" data-f="day-reason" value="${esc(p.reason||'')}" placeholder="Ej: Examen, viaje, descanso activo…"></div>`;
@@ -1616,6 +1620,8 @@ function studentDay(w,d,p){
   if(p.type==='sport'){
     const name=p.sport==='Otro'?(p.sportOther||'Deporte'):(p.sport||'Deporte');
     html+=`<div class="hero-type sport"><div class="disc sport"></div><div><div class="big">${esc(name)} · ${fmtDur(p.h??1,p.m??0)}</div><div class="muted">${esc(p.reason||'Sustituye al gimnasio de hoy.')}</div></div></div>`;
+    html+=`<div class="field"><span class="label">Fotos para Adri</span><span class="muted" style="font-size:13px">Sube una captura de Strava, del reloj o lo que quieras enseñarle.</span>
+      ${state.assets?photosHTML(g.photos,true,'data-kind="sphoto"',`data-act="up-sphoto" data-key="sp-${GK()}"`):photosHTML(g.photos,false,'','')}</div>`;
   }
   if(p.type==='gym'){
     const list=getList('day');
@@ -2101,7 +2107,7 @@ async function handleUpload(file,p){
     let data=file,type=file.type;
     if(p.kind==='avatar'){data=await squareImage(file);type='image/jpeg'}
     else if(p.kind==='body'){data=await shrinkImage(file);type=data.type||'image/jpeg'}
-    else if(p.kind==='photo'){data=await shrinkImage(file);type=data.type||'image/jpeg'}
+    else if(p.kind==='photo'||p.kind==='sphoto'){data=await shrinkImage(file);type=data.type||'image/jpeg'}
     else{
       if(!/^video\/(mp4|webm)$/.test(type)){
         if(/\.mp4$/i.test(file.name))type='video/mp4';else if(/\.webm$/i.test(file.name))type='video/webm';
@@ -2117,6 +2123,8 @@ async function handleUpload(file,p){
       await saveBody({entries:list});if(old&&old!==r.id)A.delete(old).catch(()=>{});toast('Foto subida');notify('admin',`📸 ${CFG.student} ha subido una foto de físico.`,'body-'+p.weekNum+p.day)}
     else if(p.kind==='avatar'){const old=(state.docs['library/profile']||{})[p.role];await Store.update('library/profile',{[p.role]:r.id});if(old&&old!==r.id)A.delete(old).catch(()=>{});toast('Foto de perfil cambiada')}
     else if(p.kind==='photo'){const cur=((dayMeals(w,p.day)[p.meal])||{}).photos||[];await Store.update('weeks/'+p.week,{meals:{[p.day]:{[p.meal]:{photos:[...cur,item],status:'comi'}}}});toast('Foto subida');notify('admin',`📷 ${CFG.student} ha subido una foto de ${MEAL_N[p.meal]} del ${dayName(p.day)}.`,'mp-'+p.week+p.day+p.meal)}
+    else if(p.kind==='sphoto'){const cur=dayProg(w,p.day).photos||[];await Store.update('weeks/'+p.week,{progress:{[p.day]:{photos:[...cur,item]}}});toast('Foto subida');
+      notify('admin',`📷 ${CFG.student} ha subido una foto de su deporte del ${dayName(p.day)}.`,'spp-'+p.week+p.day)}
     else{const cur=((dayProg(w,p.day).videos)||{})[p.uid]||[];await Store.update('weeks/'+p.week,{progress:{[p.day]:{videos:{[p.uid]:[...cur,item]}}}});toast('Vídeo subido')}
   }catch(e){toast(uploadErr(e,file))}
   state.uploading=null;render();
@@ -2125,6 +2133,7 @@ async function deleteMedia(b){
   const w=curWeek();const id=b.dataset.id;
   if(b.dataset.kind==='photo'){const k=DAYS[state.foodDay].k;const cur=((dayMeals(w,k)[b.dataset.meal])||{}).photos||[];
     await patchWeek({meals:{[k]:{[b.dataset.meal]:{photos:cur.filter(x=>x.id!==id)}}}});}
+  else if(b.dataset.kind==='sphoto'){const k=GK();const cur=dayProg(w,k).photos||[];await patchWeek({progress:{[k]:{photos:cur.filter(x=>x.id!==id)}}});}
   else{const k=GK();const cur=((dayProg(w,k).videos)||{})[b.dataset.uid]||[];
     await patchWeek({progress:{[k]:{videos:{[b.dataset.uid]:cur.filter(x=>x.id!==id)}}}});}
   if(state.assets)state.assets.delete(id).catch(()=>{});
@@ -2273,6 +2282,7 @@ document.addEventListener('click',ev=>{
     case'exf-nw':state.exForm.nw=!state.exForm.nw;break;
     case'ex-ar':mutateEx(ctx,b.dataset.uid,e=>{e.ar=b.dataset.v==='si'});break;
     case'avatar-change':pickFile({kind:'avatar',key:'avatar',role:state.role},'image/*');return;
+    case'up-sphoto':pickFile({kind:'sphoto',key:b.dataset.key,week:state.weekId,day:GK()},'image/*');return;
     case'up-video':pickFile({kind:'video',key:`vd-${GK()}-${b.dataset.uid}`,week:state.weekId,day:GK(),uid:b.dataset.uid},'video/*');return;
     case'media-del':if(needConfirm('mdel-'+b.dataset.id)){deleteMedia(b)}return;
     case'extra-cat':state.extraCat=b.dataset.c;break;
