@@ -572,6 +572,16 @@ body.tm-open{overflow:hidden}
 .tm-c{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.18)!important;font-size:30px;display:grid;place-items:center}
 .tm-c.big{width:92px;height:92px;font-size:46px;background:rgba(0,0,0,.3)!important}
 .tm.done .tm-c,.tm.done .tm-ic{background:rgba(246,194,27,.14)!important}
+
+.runbox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg)}
+.runf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.runf .rl{width:72px;font-weight:700;font-size:14px}
+.hms{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.hms .input{text-align:center;padding:8px 6px;font-weight:700}
+.hms span{color:var(--muted);font-size:13px}
+.runsum{font-size:14px;line-height:1.5}
+.runstats .pstat small{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:2px}
+.runstats .pstat.wide{flex-basis:100%}
 </style>
 
 <div id="app"><div class="loading"><img src="img/pino.png" alt="">Cargando…</div></div>
@@ -857,6 +867,49 @@ function tmClose(){clearInterval(TM.iv);try{speechSynthesis.cancel()}catch(e){}t
 document.addEventListener('visibilitychange',()=>{if(!TM.on)return;if(document.visibilityState==='visible'){tmWake();tmTick();tmDraw(true)}});
 document.addEventListener('keydown',ev=>{if(!TM.on)return;const m={' ':'toggle',ArrowRight:'next',ArrowLeft:'prev',Escape:'close'}[ev.key];
   if(m){ev.preventDefault();ev.stopPropagation();TM.el.querySelector(`[data-tm="${m}"]`).click()}},true);
+
+
+/* ---------- CARRERAS (marca de Strava) ---------- */
+const runSecs=r=>r?((+r.h||0)*3600+(+r.m||0)*60+(+r.s||0)):0;
+const runKm=r=>{const n=num(r&&r.km);return n!=null&&n>0?n:null};
+const runKmh=r=>{const n=num(r&&r.kmh);if(n!=null&&n>0)return n;const km=runKm(r),t=runSecs(r);return km&&t?km/(t/3600):null};
+const fmtHMS=t=>{t=Math.round(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
+const fmtTot=t=>{t=Math.round(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return `${h} h ${String(m).padStart(2,'0')} min ${String(x).padStart(2,'0')} s`};
+const fmtPace=kmh=>{if(!kmh)return'';const p=3600/kmh;return `${Math.floor(p/60)}:${String(Math.round(p%60)).padStart(2,'0').replace('60','59')} min/km`};
+const fmtKmh=v=>fmtNum(v)+' km/h';
+const fmtKm=v=>(Math.round(v*100)/100).toLocaleString('es-ES')+' km';
+function runList(skip){const out=[];weekList().forEach(w=>Object.entries(w.progress||{}).forEach(([k,g])=>{if(!g||!g.run)return;if(skip&&skip.w===w.num&&skip.k===k)return;
+  const r=g.run,km=runKm(r),t=runSecs(r),v=runKmh(r);if(!km&&!t&&!v)return;
+  const p=dayPlan(w,k);out.push({w:w.num,k,km,t,v,name:p.sport==='Otro'?(p.sportOther||'Carrera'):(p.sport||'Carrera')})}));
+  return out.sort((a,b)=>a.w-b.w||dayIdx(a.k.split('_')[0])-dayIdx(b.k.split('_')[0]))}
+function runStats(l){const s={n:l.length,tot:0,km:0,bestV:null,bestK:null};l.forEach(x=>{s.tot+=x.t;s.km+=x.km||0;
+  if(x.v&&(!s.bestV||x.v>s.bestV.v))s.bestV=x;if(x.km&&(!s.bestK||x.km>s.bestK.km))s.bestK=x});return s}
+function runStatsHTML(s){return `<div class="pstats runstats">
+  <div class="pstat"><span class="label">Mejor ritmo</span><b>${s.bestV?fmtKmh(s.bestV.v):'—'}</b>${s.bestV?`<small>${fmtPace(s.bestV.v)} · Semana ${s.bestV.w}, ${esc(dayName(s.bestV.k))}</small>`:''}</div>
+  <div class="pstat"><span class="label">Distancia más larga</span><b>${s.bestK?fmtKm(s.bestK.km):'—'}</b>${s.bestK?`<small>Semana ${s.bestK.w}, ${esc(dayName(s.bestK.k))}</small>`:''}</div>
+  <div class="pstat wide"><span class="label">Tiempo total corriendo</span><b>${fmtTot(s.tot)}</b><small>${s.n} carrera${s.n===1?'':'s'} · ${fmtKm(s.km)} en total</small></div></div>`}
+function runCard(full){const l=runList();if(!l.length&&!full)return'';const s=runStats(l);
+  return `<div class="card"><div class="card-head"><div><div class="label">Récords de carrera</div><h2>Carrera</h2></div><span class="muted">🏃</span></div>
+    ${l.length?runStatsHTML(s):`<span class="muted">Cuando Adri marque un deporte como carrera y ${isAdmin()?esc(CFG.student)+' apunte':'apuntes'} el tiempo, la distancia y el ritmo, aquí saldrán los récords.</span>`}
+    ${full&&l.length?`<details class="pdet" open><summary>Todas las carreras</summary><table class="ptable"><thead><tr><th>Día</th><th>Distancia</th><th>Tiempo</th><th>Ritmo</th></tr></thead>
+      <tbody>${[...l].reverse().map(x=>`<tr><td>S${x.w} · ${esc(dayName(x.k))}</td><td>${x.km?fmtKm(x.km):'—'}${s.bestK===x?' 🏆':''}</td><td>${x.t?fmtHMS(x.t):'—'}</td><td>${x.v?fmtKmh(x.v):'—'}${s.bestV===x?' 🏆':''}${x.v?`<br><small class="muted">${fmtPace(x.v)}</small>`:''}</td></tr>`).join('')}</tbody></table></details>`:''}
+  </div>`}
+function runForm(g){const r=g.run||{};const auto=!num(r.kmh)&&runKmh(r);
+  const inp=(k,ph,w,mode)=>`<input class="input" id="run-${k}" data-f="run" data-k="${k}" value="${esc(r[k]??'')}" placeholder="${ph}" inputmode="${mode||'numeric'}" autocomplete="off" style="width:${w}px" aria-label="${ph}">`;
+  return `<div class="runbox"><span class="label">Marca de la carrera</span>
+    <div class="runf"><span class="rl">Tiempo</span><div class="hms">${inp('h','h',52)}<span>h</span>${inp('m','min',60)}<span>min</span>${inp('s','s',56)}<span>s</span></div></div>
+    <div class="runf"><span class="rl">Distancia</span><div class="hms">${inp('km','0,0',90,'decimal')}<span>km</span></div></div>
+    <div class="runf"><span class="rl">Ritmo</span><div class="hms">${inp('kmh',auto?fmtNum(auto):'0,0',90,'decimal')}<span>km/h</span></div></div>
+    ${runKmh(r)?`<span class="muted" style="font-size:13px">${auto?'Calculado con el tiempo y la distancia: ':''}${fmtKmh(runKmh(r))} = ${fmtPace(runKmh(r))}</span>`:''}
+  </div>`}
+function runSummary(g){const r=g&&g.run;if(!r)return'';const km=runKm(r),t=runSecs(r),v=runKmh(r);if(!km&&!t&&!v)return'';
+  return `<div class="runsum">🏃 ${km?`<b>${fmtKm(km)}</b>`:''}${t?` en <b>${fmtHMS(t)}</b>`:''}${v?` · <b>${fmtKmh(v)}</b> (${fmtPace(v)})`:''}</div>`}
+function runCheck(){const w=curWeek();if(!w)return;const k=GK();const g=dayProg(w,k);const r=g.run;if(!r)return;
+  const km=runKm(r),v=runKmh(r),t=runSecs(r);const prev=runStats(runList({w:w.num,k}));const msgs=[];
+  if(v&&prev.n&&(!prev.bestV||v>prev.bestV.v+1e-9))msgs.push(`mejor ritmo: ${fmtKmh(v)}`);
+  if(km&&prev.n&&(!prev.bestK||km>prev.bestK.km+1e-9))msgs.push(`distancia más larga: ${fmtKm(km)}`);
+  if(msgs.length){toast('🏆 ¡Nuevo récord! '+msgs.join(' y '));notify('admin',`🏆 ${CFG.student}: nuevo récord de carrera (${msgs.join(', ')}).`,'runrec-'+w.num+k)}
+  if(km&&t)notify('admin',`🏃 ${CFG.student} ha apuntado su carrera del ${dayName(k)}: ${fmtKm(km)} en ${fmtHMS(t)}${v?` (${fmtKmh(v)})`:''}.`,'run-'+w.num+k)}
 
 /* ---------- avisos por Telegram ---------- */
 const lastNote={};
@@ -1188,6 +1241,12 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2026-12-27',only:'admin',title:'Novedades',items:[
+    'Carreras: en un día de deporte pulsa «🏃 Es carrera» y '+CFG.student+' tendrá que subir la foto de Strava y apuntar tiempo, distancia y ritmo. En Máximos y Progreso salen su mejor ritmo, su distancia más larga y el tiempo total que lleva corriendo.'
+  ]},
+  {v:'2026-12-27',only:'alumno',title:'Novedades',items:[
+    'Carreras: cuando Adri marque un deporte como carrera, sube la foto de Strava y apunta el tiempo (h, min, s), la distancia en km y el ritmo en km/h (si lo dejas vacío se calcula solo). En Máximos y Progreso verás tu mejor ritmo, tu distancia más larga y el tiempo total que llevas corriendo.'
+  ]},
   {v:'2026-12-21',title:'Novedades',items:[
     'Días de deporte: ahora puedes subir fotos (por ejemplo la captura de Strava con los kilómetros y el ritmo). Adri las ve en ese día y le llega un aviso.'
   ]},
@@ -1594,7 +1653,9 @@ function adminDay(w,d,p){
         <div class="field"><label class="label" for="sport-m">Minutos</label><select class="input" id="sport-m" data-f="sport-m">${[0,15,30,45].map(v=>`<option value="${v}" ${+m===v?'selected':''}>${v} min</option>`).join('')}</select></div>
       </div>
       <div class="field"><label class="label" for="day-reason">Nota</label><input class="input" id="day-reason" data-f="day-reason" value="${esc(p.reason||'')}" placeholder="Ej: Partido con los de clase, cuenta como cardio"></div>
+      <button class="chip runchip" data-act="sport-run" aria-pressed="${!!p.run}">🏃 Es carrera: pedir foto de Strava y la marca</button>
       ${progressBadge(dayProg(w,GK()))}
+      ${runSummary(dayProg(w,GK()))}
       ${(dayProg(w,GK()).photos||[]).length?`<div class="field"><span class="label">Fotos de ${esc(CFG.student)}</span>${photosHTML(dayProg(w,GK()).photos,false,'','')}</div>`:''}`;
   }
   if(t==='rest'){
@@ -1620,7 +1681,8 @@ function studentDay(w,d,p){
   if(p.type==='sport'){
     const name=p.sport==='Otro'?(p.sportOther||'Deporte'):(p.sport||'Deporte');
     html+=`<div class="hero-type sport"><div class="disc sport"></div><div><div class="big">${esc(name)} · ${fmtDur(p.h??1,p.m??0)}</div><div class="muted">${esc(p.reason||'Sustituye al gimnasio de hoy.')}</div></div></div>`;
-    html+=`<div class="field"><span class="label">Fotos para Adri</span><span class="muted" style="font-size:13px">Sube una captura de Strava, del reloj o lo que quieras enseñarle.</span>
+    if(p.run)html+=runForm(g);
+    html+=`<div class="field"><span class="label">${p.run?'Foto de Strava':'Fotos para Adri'}</span><span class="muted" style="font-size:13px">${p.run?'Adri te pide la captura de Strava de esta carrera.':'Sube una captura de Strava, del reloj o lo que quieras enseñarle.'}</span>
       ${state.assets?photosHTML(g.photos,true,'data-kind="sphoto"',`data-act="up-sphoto" data-key="sp-${GK()}"`):photosHTML(g.photos,false,'','')}</div>`;
   }
   if(p.type==='gym'){
@@ -1832,7 +1894,7 @@ function maxView(){
   const q=norm(state.maxSearch);const mx=maxes();
   const ex=libArr('exercises').filter(e=>!q||norm(e.name).includes(q)||norm(e.group).includes(q));
   const byG={};ex.forEach(e=>{(byG[e.group||'Otros']=byG[e.group||'Otros']||[]).push(e)});
-  return `<div class="card"><div class="card-head"><div><div class="label">Tus récords</div><h2>Pesos máximos</h2></div></div>
+  return runCard(false)+`<div class="card"><div class="card-head"><div><div class="label">Tus récords</div><h2>Pesos máximos</h2></div></div>
     <span class="muted">Apunta el máximo que has levantado en cada ejercicio (tu mejor marca a 1 repetición). Adri lo usa para ponerte el peso de cada serie como porcentaje.</span>
     <input class="input" id="max-search" data-f="max-search" value="${esc(state.maxSearch)}" placeholder="Buscar ejercicio…">
     ${!libArr('exercises').length?`<div class="empty"><span>Adri todavía no ha creado ejercicios. Cuando lo haga, aparecerán aquí.</span></div>`:''}
@@ -1893,11 +1955,11 @@ function spark(sr){const W=84,H=30;const v=sr.rows.map(r=>r.max??r.best).filter(
 function progView(){
   const all=progSeries();const admin=isAdmin();
   const intro=`<span class="muted">Se va generando sola: cada vez que ${admin?esc(CFG.student)+' apunta':'apuntas'} un máximo o el peso usado en un entreno, se añade a la gráfica de ese ejercicio.</span>`;
-  if(!all.length)return `<div class="card"><div class="card-head"><div><div class="label">Pesos máximos</div><h2>Progreso</h2></div></div>${intro}
+  if(!all.length)return runCard(true)+`<div class="card"><div class="card-head"><div><div class="label">Pesos máximos</div><h2>Progreso</h2></div></div>${intro}
     <div class="empty"><span>${admin?`Todavía no hay datos. En cuanto ${esc(CFG.student)} apunte máximos o pesos en sus entrenos, aparecerán aquí las gráficas.`:'Todavía no hay datos. Apunta tus máximos en «Máximos» y el peso que usas en cada ejercicio del entreno.'}</span></div></div>`;
   let sel=all.find(x=>x.id===state.progEx);if(!sel){sel=all[0];state.progEx=sel.id}
   const d=sel.cur-sel.first;
-  return `<div class="card"><div class="card-head"><div><div class="label">Pesos máximos · ${esc(sel.ex.group||'')}</div><h2>${esc(sel.ex.name)}</h2></div></div>
+  return runCard(true)+`<div class="card"><div class="card-head"><div><div class="label">Pesos máximos · ${esc(sel.ex.group||'')}</div><h2>${esc(sel.ex.name)}</h2></div></div>
     <div class="pstats"><div class="pstat"><span class="label">Ahora</span><b>${fmtExS(sel.ex,sel.cur)}</b></div><div class="pstat"><span class="label">Inicio</span><b>${fmtExS(sel.ex,sel.first)}</b></div>
       <div class="pstat"><span class="label">Mejora</span><b class="${d>0.04?'up':''}">${fmtSigned(d,' kg')}</b></div></div>
     ${isDom(sel.ex)?`<span class="muted" style="font-size:12px">En dominadas: asistida cuenta en negativo (−25 = 25 kg de ayuda), libre es 0 y lastrada en positivo. Cuanto más arriba, mejor.</span>`:''}
@@ -2219,6 +2281,7 @@ document.addEventListener('click',ev=>{
       const patch={type:t};if(t==='sport'&&!p.sport){patch.sport='Pádel';patch.h=1;patch.m=30}
       patchWeek({days:{[k]:patch}});break}
     case'day-clear':if(needConfirm('dayclear')){patchWeek({days:{[GK()]:{type:null,title:'',exercises:[],reason:'',sport:null,sessionName:'',desc:''}}})}return;
+    case'sport-run':{const p=dayPlan(w,GK());patchWeek({days:{[GK()]:{run:!p.run}}});if(!p.run)notify('alumno',`🏃 Adri quiere la marca de tu carrera del ${dayName(GK())}: foto de Strava, tiempo, distancia y ritmo.`,'runask-'+(w&&w.num)+GK());break}
     case'sport-pick':patchWeek({days:{[GK()]:{sport:b.dataset.s}}});break;
     case'ex-up':case'ex-down':{const list=getList(ctx);const i=list.findIndex(e=>e.uid===b.dataset.uid);const j=a==='ex-up'?i-1:i+1;if(i<0||!list[j])break;[list[i],list[j]]=[list[j],list[i]];saveList(ctx,list);break}
     case'ex-del':if(needConfirm('exdel-'+b.dataset.uid)){saveList(ctx,getList(ctx).filter(e=>e.uid!==b.dataset.uid))}return;
@@ -2321,6 +2384,8 @@ const v=el.value;
     case'sess-desc':saveSessions(sessions().map(s=>s.id===state.editSess?{...s,desc:v.trim()}:s));break;
     case'day-reason':patchWeek({days:{[gk]:{reason:v.trim()}}});break;
     case'sport-other':patchWeek({days:{[gk]:{sportOther:v.trim()}}});break;
+    case'run':{const k=el.dataset.k;let val=v.trim().replace(/[^0-9.,]/g,'');if(['h','m','s'].includes(k))val=val?String(Math.max(0,Math.min(k==='h'?99:59,parseInt(val,10)||0))):'';
+      patchWeek({progress:{[gk]:{run:{[k]:val}}}});runCheck();render();break}
     case'sport-h':patchWeek({days:{[gk]:{h:+v}}});break;
     case'sport-m':patchWeek({days:{[gk]:{m:+v}}});break;
     case'set-reps':case'set-load':case'set-unit':mutateEx(ctx,el.dataset.uid,e=>{const s=e.series[+el.dataset.i];if(s)s[f==='set-reps'?'reps':f==='set-load'?'load':'unit']=v.trim().replace(/%$/,'')});break;
