@@ -24,7 +24,7 @@
   color-scheme:dark;
   --bg:#0C0B09; --surface:#171510; --surface-2:#242118; --ink:#F4ECD4; --muted:#A79F88; --line:#332F23;
   --accent:#F6C21B; --accent-ink:#0C0B09; --danger:#FF5F4E;
-  --blue:#F6C21B; --amber:#EDE3C6; --green:#56C47E; --grey:#7D7663;
+  --blue:#F6C21B; --amber:#EDE3C6; --orange:#F0861A; --green:#56C47E; --grey:#7D7663;
   --blue-soft:#2E2610; --amber-soft:#2A2720; --green-soft:#16301F; --red-soft:#3A1813;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.25);
   --dots:radial-gradient(rgba(246,194,27,.16) 1px,transparent 1.6px);
@@ -106,7 +106,7 @@ main{padding-top:16px;display:flex;flex-direction:column;gap:16px}
 .daybtn[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
 .daybtn[aria-pressed="true"] .s{color:inherit;opacity:.75}
 .daybtn .today{position:absolute;top:-7px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;background:var(--accent);color:var(--accent-ink);padding:1px 5px;border-radius:5px}
-.m-gym{background:var(--blue)!important}.m-sport{background:var(--amber)!important}.m-rest{background:var(--grey)!important}.m-done{background:var(--green)!important}.m-miss{background:var(--danger)!important}
+.m-gym{background:var(--blue)!important}.m-sport{background:var(--amber)!important}.m-rest{background:var(--grey)!important}.m-done{background:var(--green)!important}.m-alt{background:var(--orange)!important}.m-miss{background:var(--danger)!important}
 
 /* cards */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
@@ -167,7 +167,9 @@ textarea.input{resize:vertical;min-height:84px}
 .dmhint{font-size:12px}
 .kgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .statusline{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
-.badge-ok{color:var(--green)}.badge-no{color:var(--danger)}
+.badge-ok{color:var(--green)}.badge-alt{color:var(--orange)}.alt-txt{color:var(--orange);font-weight:700}
+.stat .bar i.alt{background:var(--orange);border-radius:0 99px 99px 0}
+.bar:has(i.alt){display:flex}.badge-no{color:var(--danger)}
 
 .empty{border:1px dashed var(--line);border-radius:14px;padding:22px 16px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:10px;align-items:center}
 .empty b{color:var(--ink);font-size:16px}
@@ -1082,9 +1084,10 @@ function remember(key,val){
   updateLib({[key]:arr.slice(0,300)});
 }
 function weekStats(w){
-  const s={planned:0,done:0,missed:0,sport:0,sportMin:0,rest:0,logged:0,skipped:0,extras:0,photos:0,byCat:{}};
+  const s={alt:0,planned:0,done:0,missed:0,sport:0,sportMin:0,rest:0,logged:0,skipped:0,extras:0,photos:0,byCat:{}};
   GYM_DAYS.forEach(d=>daySlots(w,d.k).forEach(sk=>{const p=dayPlan(w,sk),g=dayProg(w,sk);
-    if(p.type==='gym'){s.planned++;if(g.status==='hecho')s.done++;if(g.status==='no_fui')s.missed++}
+    if(p.type==='gym'){s.planned++;if(g.status==='hecho')s.done++;else if(altDone(w,sk))s.alt++;else if(g.status==='no_fui')s.missed++}
+    if(p.type==='sport'&&altDone(w,sk))s.alt++;
     if(p.type==='sport'){s.sport++;s.sportMin+=(+p.h||0)*60+(+p.m||0)}
     if(p.type==='rest')s.rest++}));
   DAYS.forEach(d=>{const m=dayMeals(w,d.k);
@@ -1241,6 +1244,9 @@ function weightCard(){
 /* ---------- novedades: añadir una entrada nueva arriba cada vez que se cambie la app ---------- */
 const NEWS=()=>CHANGELOG.filter(c=>!c.only||c.only===state.role);
 const CHANGELOG=[
+  {v:'2027-01-02',title:'Novedades',items:[
+    'Días en naranja: si un día tenías rutina (o deporte) y no la hiciste, pero apuntaste una actividad extra (correr, pádel…), ese día sale en naranja y cuenta como día de ejercicio. Así Adri ve que hubo deporte aunque no fuera lo que te puso.'
+  ]},
   {v:'2026-12-27',only:'admin',title:'Novedades',items:[
     'Carreras: en un día de deporte pulsa «🏃 Es carrera» y '+CFG.student+' tendrá que subir la foto de Strava y apuntar tiempo, distancia y ritmo. En Máximos y Progreso salen su mejor ritmo, su distancia más larga y el tiempo total que lleva corriendo.'
   ]},
@@ -1517,11 +1523,13 @@ function videosHTML(list,canDel,delAttrs){
 function gymMark(w,k){const ks=daySlots(w,k);if(ks.length<2)return gymMark1(w,k);
   const st=ks.filter(x=>dayPlan(w,x).type).map(x=>dayProg(w,x).status||'');const lab=ks.length+' ses.';
   if(st.length&&st.every(x=>x==='hecho'))return['m-done',lab];
+  if(st.length&&xaOf(w,k).length&&ks.some(x=>altDone(w,x)))return['m-alt','+ '+xaName(xaOf(w,k)[0])];
   if(st.length&&st.every(x=>x==='no_fui'))return['m-miss',lab];
   return['m-gym',lab]}
 function gymMark1(w,k){
   const p=dayPlan(w,k),g=dayProg(w,k);
   if(g.status==='hecho')return['m-done','Hecho'];
+  if(altDone(w,k))return['m-alt','+ '+xaName(xaOf(w,k)[0])];
   if(g.status==='no_fui')return['m-miss','No fue'];
   if(p.type==='gym')return['m-gym',p.title||'Gym'];
   if(p.type==='sport')return['m-sport',p.sport==='Otro'?(p.sportOther||'Deporte'):(p.sport||'Deporte')];
@@ -1534,6 +1542,10 @@ function gymMark1(w,k){
 const XA_KINDS=['Fútbol','Pádel','Gimnasio','Correr','Otro'];
 const xaList=w=>(w&&Array.isArray(w.extraAct)?w.extraAct:[]);
 const xaName=a=>a.kind==='Otro'?(a.other||'Otra actividad'):a.kind;
+/* día con rutina o deporte asignado que no se hizo, pero con actividad extra apuntada: cuenta como hecho, en naranja */
+const xaOf=(w,k)=>xaList(w).filter(a=>a.day===baseDay(k));
+const altDone=(w,k)=>{const p=dayPlan(w,k),g=dayProg(w,k);return (p.type==='gym'||p.type==='sport')&&g.status!=='hecho'&&xaOf(w,k).length>0};
+const xaTxt=(w,k)=>xaOf(w,k).map(a=>xaName(a)+((+a.h||+a.m)?' '+fmtDur(a.h,a.m):'')).join(', ');
 function xaCard(w){
   const admin=isAdmin();const D=DAYS[state.gymDay];const list=xaList(w).filter(a=>a.day===D.k).sort((a,b)=>(a.at||0)-(b.at||0));
   const f=state.xa;
@@ -1636,7 +1648,7 @@ function adminDay(w,d,p){
       <input class="input" id="day-title" data-f="day-title" value="${esc(p.title||'')}" placeholder="Ej: Espalda y bíceps, Pierna, Torso…"></div>
       <div class="field"><label class="label" for="day-desc">Descripción de la sesión para ${esc(CFG.student)}</label>
       <textarea class="input" id="day-desc" data-f="day-desc" rows="2" placeholder="Opcional. Ej: Hoy cardio suave, que no suba de 140 pulsaciones.">${esc(p.desc||'')}</textarea></div>`;
-    html+=progressBadge(g);
+    html+=progressBadge(g)+altBadge(w,GK());
     html+=`<div class="btnrow"><button class="btn primary" data-act="open-sess-picker">Cargar una sesión</button><button class="btn" data-act="open-picker" data-ctx="day">+ Añadir ejercicio</button></div>`;
     if(!list.length)html+=`<div class="empty"><span>Carga una sesión ya montada o añade los ejercicios uno a uno.</span></div>`;
     html+=`<div class="exlist">${list.map((e,i)=>exEditorHTML(e,i,list.length,'day',g)).join('')}</div>`;
@@ -1654,7 +1666,7 @@ function adminDay(w,d,p){
       </div>
       <div class="field"><label class="label" for="day-reason">Nota</label><input class="input" id="day-reason" data-f="day-reason" value="${esc(p.reason||'')}" placeholder="Ej: Partido con los de clase, cuenta como cardio"></div>
       <button class="chip runchip" data-act="sport-run" aria-pressed="${!!p.run}">🏃 Es carrera: pedir foto de Strava y la marca</button>
-      ${progressBadge(dayProg(w,GK()))}
+      ${progressBadge(dayProg(w,GK()))}${altBadge(w,GK())}
       ${runSummary(dayProg(w,GK()))}
       ${(dayProg(w,GK()).photos||[]).length?`<div class="field"><span class="label">Fotos de ${esc(CFG.student)}</span>${photosHTML(dayProg(w,GK()).photos,false,'','')}</div>`:''}`;
   }
@@ -1665,6 +1677,7 @@ function adminDay(w,d,p){
   html+=`<div class="btnrow" style="flex-wrap:wrap">${slotBtns}<button class="btn ghost small danger" data-act="day-clear">${state.confirm==='dayclear'?'Toca otra vez para vaciar':nS>1?'Vaciar esta sesión':'Vaciar este día'}</button></div>`;
   return html;
 }
+function altBadge(w,k){return altDone(w,k)?`<div class="statusline badge-alt">● ${isAdmin()?esc(CFG.student)+' no hizo lo que le pusiste, pero':'No has hecho la rutina, pero'} ${isAdmin()?'hizo':'has hecho'} ${esc(xaTxt(w,k))}. Cuenta como día de ejercicio (en naranja).</div>`:''}
 function progressBadge(g){
   if(g.status==='hecho')return `<div class="statusline badge-ok">✓ Alex marcó el día como hecho</div>`;
   if(g.status==='no_fui')return `<div class="statusline badge-no">✗ Alex marcó que no pudo ir</div>`;
@@ -1706,6 +1719,7 @@ function studentDay(w,d,p){
         </div><span class="n">${i+1}</span></div>`}).join('')}</div>`;
     if(p.timer)html+=tmCard(p.timer,g.timerDone);
   }
+  html+=altBadge(w,GK());
   html+=`<div class="field"><span class="label">¿Cómo fue?</span><div class="seg">
       <button class="t-ok" data-act="prog-status" data-v="hecho" aria-pressed="${g.status==='hecho'}">✓ Hecho</button>
       <button class="t-no" data-act="prog-status" data-v="no_fui" aria-pressed="${g.status==='no_fui'}">✗ No pude ir</button></div></div>
@@ -1784,8 +1798,8 @@ function weekView(w){
   const rows=DAYS.map((d,i)=>{const p=dayPlan(w,d.k),g=dayProg(w,d.k),m=dayMeals(w,d.k);
     let gym='—';
     {const ks=daySlots(w,d.k);const parts=ks.map((sk,j)=>{const p=dayPlan(w,sk),g=dayProg(w,sk);let t='';
-      if(p.type==='gym')t=esc(p.title||'Gym')+(g.status==='hecho'?' <span class="badge-ok">✓</span>':g.status==='no_fui'?' <span class="badge-no">✗ no fue</span>':'');
-      else if(p.type==='sport')t=esc(p.sport==='Otro'?(p.sportOther||'Deporte'):(p.sport||'Deporte'))+' · '+fmtDur(p.h??1,p.m??0)+(g.status==='hecho'?' <span class="badge-ok">✓</span>':'');
+      if(p.type==='gym')t=esc(p.title||'Gym')+(g.status==='hecho'?' <span class="badge-ok">✓</span>':altDone(w,sk)?` <span class="badge-alt">● hizo ${esc(xaTxt(w,sk))}</span>`:g.status==='no_fui'?' <span class="badge-no">✗ no fue</span>':'');
+      else if(p.type==='sport')t=esc(p.sport==='Otro'?(p.sportOther||'Deporte'):(p.sport||'Deporte'))+' · '+fmtDur(p.h??1,p.m??0)+(g.status==='hecho'?' <span class="badge-ok">✓</span>':altDone(w,sk)?` <span class="badge-alt">● hizo ${esc(xaTxt(w,sk))}</span>`:'');
       else if(p.type==='rest')t='<span class="muted">Libre</span>';
       return t&&ks.length>1?`<span class="slotn">${j+1}ª</span>${t}`:t}).filter(Boolean);
       if(parts.length)gym=parts.join('<br>')}
@@ -1820,7 +1834,7 @@ function weekView(w){
   <div class="card">
     <div class="card-head"><div><div class="label">Resumen</div><h2>Semana ${w.num}</h2></div><span class="pill ${st}">${statusLabel[st]}</span></div>
     <div class="stats">
-      <div class="stat"><div class="v">${s.done}<small>/${s.planned}</small></div><div class="k">Entrenos hechos</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+      <div class="stat"><div class="v">${s.done}<small>/${s.planned}</small></div><div class="k">Entrenos hechos${s.alt?` · <span class="alt-txt">+${s.alt} con otro deporte</span>`:''}</div><div class="bar"><i style="width:${pct}%"></i>${s.alt&&s.planned?`<i class="alt" style="width:${Math.min(100-pct,Math.round(s.alt/s.planned*100))}%"></i>`:''}</div></div>
       <div class="stat"><div class="v">${s.sport}</div><div class="k">Deporte convalidado${s.sportMin?' · '+fmtDur(Math.floor(s.sportMin/60),s.sportMin%60):''}${xaList(w).length?` · +${xaList(w).length} extra`:''}</div></div>
       <div class="stat"><div class="v">${s.logged}<small>/28</small></div><div class="k">Comidas apuntadas${s.skipped?` · ${s.skipped} sin comer`:''}${s.photos?` · ${s.photos} fotos`:''}</div></div>
       <div class="stat"><div class="v">${s.extras}</div><div class="k">Extras${catTxt?' · '+esc(catTxt):''}</div></div>
